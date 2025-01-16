@@ -1,5 +1,5 @@
 from flask import Blueprint, jsonify
-from app.services.firebase import db, bucket
+from app.db.firebase import db, bucket
 from datetime import datetime
 
 bp = Blueprint('test', __name__)
