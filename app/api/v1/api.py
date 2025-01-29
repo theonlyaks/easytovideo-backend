@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.v1.endpoints import health, test
+from app.api.v1.endpoints import health, test,effects, audio_ai
 
 api_router = APIRouter()
 
@@ -14,3 +14,16 @@ api_router.include_router(
     prefix="/test",
     tags=["test"]
 )
+
+api_router.include_router(
+    effects.router,
+    prefix="/effects",
+    tags=["effects"]
+)
+
+api_router.include_router(
+    audio_ai.router,
+    prefix="/audio_ai",
+    tags=["audio_ai"]
+)
+

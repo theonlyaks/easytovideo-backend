@@ -1,9 +1,13 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.core.config import settings
+from app.utils.config import settings
 from app.api.v1.api import api_router
+from app.utils.logger import get_logger
+
+logger = get_logger(__name__, level=settings.LOG_LEVEL)
 
 def create_app() -> FastAPI:
+    logger.info("Initializing FastAPI application")
     app = FastAPI(
         title=settings.PROJECT_NAME,
         version=settings.VERSION,
@@ -11,6 +15,7 @@ def create_app() -> FastAPI:
     )
     
     # Add CORS middleware
+    logger.debug("Configuring CORS middleware")
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -20,6 +25,8 @@ def create_app() -> FastAPI:
     )
     
     # Include routers
+    logger.debug("Including API routers")
     app.include_router(api_router, prefix=settings.API_V1_STR)
     
+    logger.info("FastAPI application initialized successfully")
     return app

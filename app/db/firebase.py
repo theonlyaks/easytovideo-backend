@@ -1,7 +1,7 @@
 
 import firebase_admin
 from firebase_admin import credentials, firestore, storage
-from app.core.config import settings
+from app.utils.config import settings
 
 def initialize_firebase():
     cred = credentials.Certificate(settings.FIREBASE_CREDENTIALS_PATH)

@@ -1,5 +1,5 @@
 firebase-admin==6.6.0
-openai==1.58.1
+openai==1.59.7
 numpy==2.2.1
 Flask==3.1.0
 Flask-Cors==5.0.0
@@ -7,3 +7,7 @@ python-dotenv==1.0.1
 fastapi>=0.68.0
 uvicorn>=0.15.0
 python-multipart
+moviepy==1.0.3
+elevenlabs==1.50.3
+-e c:/Users/dream/PycharmProjects/etv-video-editor
+
