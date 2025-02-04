@@ -18,11 +18,13 @@ class Settings(BaseSettings):
     FIREBASE_DATABASE_ID: str = "easyto-video"
     DATABASE_URL: str = ""
     OPENAI_API_KEY: str | None = os.getenv("OPENAI_API_KEY")
-    LOG_LEVEL: str = "DEBUG"  # Changed from "INFO" to "DEBUG"
+    LOG_LEVEL: str = "INFO"  # Changed from "INFO" to "DEBUG"
     LOG_FILE: str | None = None  # Changed to None to disable file logging by default
     API_KEY: str | None = os.getenv("OPENAI_API_KEY") # Added API key configuration
     OPENAI_ASSISTANT_ID: str = os.getenv("OPENAI_ASSISTANT_VIDEO_EFFECTS_SUGGESTOR")
     OPENAI_ASSISTANT_VIDEO_EFFECTS_SUGGESTOR: str = os.getenv("OPENAI_ASSISTANT_VIDEO_EFFECTS_SUGGESTOR")
+    OPENAI_ASSISTANT_SEGMENT_ANALYSER: str = os.getenv("OPENAI_ASSISTANT_SEGMENT_ANALYSER")
+
     ELEVEN_LABS_API_KEY: str = os.getenv("ELEVEN_LABS_API_KEY")
     DOWNLOADS_DIR: str = os.path.join(
         os.path.dirname(os.path.dirname(os.path.dirname(__file__))), 

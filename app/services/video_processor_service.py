@@ -1,15 +1,29 @@
+import asyncio
 import os
 from typing import Dict, Any
 from pathlib import Path
+import random  # Add this at the top with other imports
+
+from etv_video_editor.core.effects.square_frame_effect import SquareFrameEffect
+from etv_video_editor.core.photo_gen import GeneratorManager, DalleGenerator
+from etv_video_editor.core.effects.split_screen_effect import SplitScreenEffect
+
 from app.utils.config import settings
 from app.utils.logger import get_logger
 # Update video editor imports
 from etv_video_editor.core.video_processor import VideoProcessor
 from etv_video_editor.core.timeline import Timeline
 from etv_video_editor.core.audio.audio_manager import AudioManager
-from etv_video_editor.core.effects.video_clip_effect import VideoClipEffect
-from etv_video_editor.core.effects.photo_overlay_effect import PhotoOverlayEffect
-from etv_video_editor.core.effects.screen_shake_effect import ScreenShakeEffect
+from etv_video_editor.core.icons.manager import IconManager
+from etv_video_editor.core.icons.providers.iconfinder import IconFinderProvider
+from datetime import datetime
+from etv_video_editor.core.photos.manager import PhotoManager
+from etv_video_editor.core.photos.providers.pexels import PexelsPhotoProvider
+from etv_video_editor.core.effects.animated_image_overlay import AnimatedImageOverlay
+from etv_video_editor.core.effects.video_overlay_effect import VideoOverlayEffect
+from etv_video_editor.core.footage.manager import FootageManager
+from etv_video_editor.core.footage.pexels import PexelsProvider
+from etv_video_editor.core.effects.full_screen_effect import FullScreenEffect
 
 logger = get_logger(__name__)
 
@@ -25,6 +39,25 @@ class VideoProcessorService:
         self.assets_dir.mkdir(exist_ok=True)
         self.output_dir.mkdir(exist_ok=True)
 
+        self.icon_manager = IconManager()
+        self.icon_manager.add_provider("iconfinder",
+                                  IconFinderProvider(
+                                  api_key="Mbp9h2KoxKaszkG1xFUMGq7qo52G0W817yEA9hCnbuqFiC5uWkHkJwvQA2yDIjpY"))
+
+        self.photo_manager = PhotoManager()
+        self.pexels_provider = PexelsPhotoProvider(api_key='bxlmmXqonVXEyyS3xXQnOkz0PFhquLSztmVZTbUDIIpo6rsfUO8jV9z6')
+        self.photo_manager.add_provider("pexels", self.pexels_provider)
+
+        self.footage_manager = FootageManager()
+        self.pexels_provider = PexelsProvider(
+            api_key="bxlmmXqonVXEyyS3xXQnOkz0PFhquLSztmVZTbUDIIpo6rsfUO8jV9z6")
+        self.footage_manager.add_provider("pexels", self.pexels_provider)
+
+        OPENAI_API_KEY = "<YOUR_OPENAI_API_KEY>"
+
+        self.gen_manager = GeneratorManager()
+        self.dalle_gen = DalleGenerator(api_key=OPENAI_API_KEY)
+        self.gen_manager.add_generator("dalle", self.dalle_gen)
         # Ensure all directories exist
         for directory in [self.assets_dir, self.output_dir, self.download_dir, self.temp_dir]:
             directory.mkdir(exist_ok=True)
@@ -35,11 +68,147 @@ class VideoProcessorService:
         logger.debug(f"Validating {file_type} - Path: {file_path}, Exists: {exists}")
         return exists
 
+    def _generate_icon_filename(self, query: str) -> str:
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        return f"{timestamp}_{query}.png"
+
+    async def _download_icon(self, keyword: str) -> str:
+        icon_filename = self._generate_icon_filename(keyword)
+        icon_path = await self.icon_manager.get_icon(
+            query=keyword,
+            filepath=str(self.download_dir / icon_filename)
+        )
+        return icon_path
+
+    async def _download_stock_photo(self, keyword: str, orientation: str = "portrait") -> str:
+        photo_path = await self.photo_manager.get_photo(
+            query=keyword,
+            provider="pexels",
+            orientation=orientation,
+        )
+        return photo_path
+
+    async def _download_gen_photo(self, keyword: str) -> str:
+        photo_path = await self.gen_manager.get_image(
+            prompt=keyword,
+            provider="dalle",
+            size="1024x1792",
+            quality="standard"
+        )
+
+        return photo_path
+
+    async def _download_stock_video(self, keyword: str, orientation: str = "portrait") -> str:
+        video_path = await self.footage_manager.get_video(
+            query=keyword,
+            orientation=orientation,
+            size="small"
+        )
+        print(video_path)
+        return video_path
+
+    async def _get_asset_for_segment(self, segment, asset_type):
+        """Helper method to download assets based on segment data"""
+        try:
+            # Get layout from segment's best recommendation
+            recommendations = segment.get('recommendations', [])
+            layout = None
+            if recommendations:
+                best_rec = max(recommendations, key=lambda x: x['score'])
+                layout = best_rec.get('layout')
+
+            # Determine orientation based on layout
+            orientation = "horizontal" if layout in ["centered_square", "split_screen"] else "portrait"
+
+            if asset_type == "stock_video":
+                # First check entities
+                keyword = None
+                entities = segment.get('entities', [])
+                for entity in entities:
+                    if entity['type'] != 'none' and entity['keyword'] != 'none':
+                        keyword = entity['keyword']
+                        break
+
+                # Fallback to safe keywords if no valid entity
+                if not keyword:
+                    keyword = segment['safe_keywords'][0] if segment['safe_keywords'] else "abstract"
+                path = await self._download_stock_video(keyword, orientation=orientation)
+                print(path)
+                return path
+
+            elif asset_type == "ai_image":
+                prompt = segment['ai_image_prompt']
+                return await self._download_gen_photo(prompt)
+
+            elif asset_type == "stock_photo":
+                keyword = None
+                entities = segment.get('entities', [])
+                for entity in entities:
+                    if entity['type'] != 'none' and entity['keyword'] != 'none':
+                        keyword = entity['keyword']
+                        break
+
+                # Fallback to safe keywords if no valid entity
+                if not keyword:
+                    keyword = segment['safe_keywords'][0] if segment['safe_keywords'] else "abstract"
+
+                return await self._download_stock_photo(keyword, orientation=orientation)
+
+        except Exception as e:
+            logger.error(f"Asset download error: {str(e)}")
+            return None
+
+    def _apply_layout_effect(self, timeline, asset_path, layout, layer_map, start_time, duration):
+        """Helper method to apply layout effects"""
+        try:
+            if not os.path.exists(asset_path):
+                return None
+
+            layer_name = "main_layer" if layout == "full_screen" else "overlay_layer"
+            layer_index = layer_map[layer_name]
+
+            if asset_path.endswith(('.mp4', '.mov')):
+                effect = VideoOverlayEffect(asset_path,
+                                            start_time=start_time,
+                                            duration=duration)
+            else:
+                effect = AnimatedImageOverlay(asset_path)
+
+            # Apply layout-specific parameters
+            if layout == "centered_square":
+                effect.parameters.update({
+                    'width_percentage': 0.6,
+                    'height_percentage': 0.6,
+                    'center_x': 0.5,
+                    'center_y': 0.5
+                })
+            elif layout == "split_screen":
+                effect.parameters.update({
+                    'width_percentage': 0.5,
+                    'height_percentage': 1.0,
+                    'position_x': 0.5,  # Right half of screen
+                    'position_y': 0.0
+                })
+
+            effect.parameters.update({
+                'start_time': start_time,
+                'duration': duration
+            })
+
+            timeline.add_effect(layer_index, effect,
+                                start_time=start_time,
+                                duration=duration)
+            return effect
+
+        except Exception as e:
+            logger.error(f"Layout application error: {str(e)}")
+            return None
+
     async def process_video_effects(
         self,
         video_filename: str,
         output_path:str,
-        effects_json: Dict[str, Any]
+        segments: list
     ) -> Dict[str, Any]:
         try:
             video_path = self.download_dir / video_filename
@@ -50,11 +219,11 @@ class VideoProcessorService:
                     "error": f"Video file not found: {video_filename}"
                 }
 
-            logger.info(f"Video file not found: {effects_json}")
+            logger.info(f"Video file not found: {segments}")
 
             # Validate effects_json structure
-            if not isinstance(effects_json, dict):
-                logger.error(f"Invalid effects_json format: {type(effects_json)}")
+            if not isinstance(segments, list):
+                logger.error(f"Invalid segments json format: {type(segments)}")
                 return {
                     "status": "error",
                     "error": "Invalid effects JSON format"
@@ -66,76 +235,125 @@ class VideoProcessorService:
                 video_proc = VideoProcessor(str(video_path))
                 timeline = Timeline()
                 timeline.set_fps(video_proc.fps)
-                audio_manager = AudioManager(temp_dir=self.temp_dir)
+                
+                # Fix: Initialize AudioManager with temp_dir
+                audio_manager = AudioManager(temp_dir=str(self.temp_dir))  # Convert Path to string
+
+                logger.info("Extracting original audio")
+
+                audio_manager.extract_audio_from_video(str(video_path))
+                # Fix: Extract audio before processing effects
+
                 # Process layers
                 logger.info("Processing video layers")
-                layer_map = {}
-                layers = effects_json.get("layers", [{"name": "main_layer"}])
-                for i, layer_config in enumerate(layers):
-                    layer = timeline.add_layer(layer_config["name"])
-                    layer_map[layer_config["name"]] = i
-                    if "visible" in layer_config:
-                        layer.visible = layer_config["visible"]
-                    if "opacity" in layer_config:
-                        layer.opacity = layer_config["opacity"]
+                layer_map = {
+                    "main_layer": 0,
+                    "overlay_layer": 1,
+                }
+                for layer_name in layer_map:
+                    timeline.add_layer(layer_name)
 
-                # Handle audio extraction
-                logger.info("Processing audio extraction")
-                if effects_json.get("extract_original_audio", False):
-                    audio_manager.extract_audio_from_video(str(video_path))
+                layer_name="overlay_layer"
 
-                # Process audio effects with validation
-                for audio in effects_json.get("audio_effects", []):
-                    audio_path = self.assets_dir / audio["file"]
-                    logger.debug(f"Checking audio file: {audio_path}")
-                    
-                    if not self._validate_file(audio_path, "audio"):
-                        logger.error(f"Audio file not found: {audio_path}")
-                        return {
-                            "status": "error",
-                            "error": f"Audio file not found: {audio_path}"
-                        }
+                logger.info("Processing segments")
 
-                    logger.info(f"Adding audio effect: {audio_path}")
-                    audio_manager.add_audio(
-                        str(audio_path),
-                        start_time=audio["start_time"],
-                        duration=audio.get("duration")
-                    )
+                logger.info("Processing segments")
+                for segment in segments:
+                    start_time = segment['start']
+                    duration = segment['duration']
 
+                    recommendations = segment.get('recommendations', [])
+                    if not recommendations:
+                        continue
+
+                    best_rec = max(recommendations, key=lambda x: x['score'])
+
+                    logger.info(f"Downloading asset: {best_rec['asset']}")
+                    asset_path = await self._get_asset_for_segment(segment, best_rec['asset'])
+
+                    if not asset_path:
+                        logger.warning(f"Could not get asset for segment starting at {segment['start']}")
+                        continue
+
+
+                    asset_type = best_rec['asset']
+
+                    layer_index = layer_map[layer_name]
+
+                    layout = best_rec['layout']
+                    try:
+                        # Determine if the asset is a video based on asset type
+                        is_video = asset_type in ['stock_video', 'original_clip']
+                        
+                        if layout == "full_screen":
+                            logger.info(f"Applying asset stock video full screen{asset_path}")
+                            if asset_path and os.path.exists(asset_path):
+                                logger.info(f"Applying asset stock")
+
+                                effect = FullScreenEffect(asset_path,
+                                                          is_video=is_video,
+                                                          start_time=start_time,
+                                                          duration=duration,
+                                                          pan_amplitude=10,
+                                                          zoom_factor=1.2,
+                                                          zoom_speed=0.0012
+                                                          )
+                                timeline.add_effect(layer_index, effect,
+                                                    start_time=start_time,
+                                                    duration=duration)
+                        if layout == "centered_square":
+                            logger.info(f"Applying asset stock video full screen{asset_path}")
+                            if asset_path and os.path.exists(asset_path):
+                                logger.info(f"Applying asset stock")
+
+                                effect = SquareFrameEffect(
+                                                    start_time=start_time,
+                                                    duration=duration,
+                                                    padding_percent=10,
+                                                    is_video=is_video,
+                                                    media_path=asset_path,
+                                                    corner_radius=5,
+                                                    pan_amplitude=10,
+                                                    zoom_factor=1.2,
+                                                    zoom_speed=0.0012,
+                                                    background_opacity=0.3)
+
+                                timeline.add_effect(layer_index, effect,
+                                                    start_time=start_time,
+                                                    duration=duration)
+
+                        elif layout == "split_screen":
+                            logger.info(f"Applying asset stock video full screen")
+
+                            if asset_path and os.path.exists(asset_path):
+                                # Randomly decide if inverse should be True or False
+                                inverse_random = random.choice([True, False])
+                                
+                                split_effect = SplitScreenEffect(
+                                    second_media_path=asset_path,
+                                    start_time=start_time,
+                                    duration=duration,
+                                    is_video=is_video,
+                                    gap_size=10,
+                                    gap_color=(0, 0, 0),
+                                    padding=20,
+                                    corner_radius=15,
+                                    pan_amplitude=5,
+                                    zoom_speed=0.0012,
+                                    zoom_factor=1.2,
+                                    inverse=inverse_random  # Random True/False value
+                                )
+
+                                timeline.add_effect(layer_index, split_effect,
+                                                    start_time=start_time,
+                                                    duration=duration)
+
+
+                    except Exception as effect_error:
+                        logger.error(f"Effect error: {str(effect_error)}")
+                        continue
                 # Process visual effects
-                logger.info("Processing visual effects")
-                for effect in effects_json.get("visual_effects", []):
-                    effect_type = effect.get("type")
-                    logger.info(f"Applying effect: {effect_type}")
-                    layer_name = effect.get("layer", "main_layer")
-                    layer_index = layer_map.get(layer_name, 0)
-                    
-                    if effect["type"] == "screen_shake":
-                        shake_effect = ScreenShakeEffect(
-                            intensity=effect.get("intensity", 10)
-                        )
-                        timeline.add_effect(
-                            layer_index, 
-                            shake_effect,
-                            start_time=effect["start_time"],
-                            duration=effect["duration"]
-                        )
-                    elif effect["type"] == "photo_overlay":
-                        photo_effect = PhotoOverlayEffect(
-                            image_path=str(self.download_dir / effect["file"]),
-                            start_time=effect["start_time"],
-                            duration=effect["duration"]
-                        )
-                        if "opacity" in effect:
-                            photo_effect.opacity = effect["opacity"]
-                        timeline.add_effect(
-                            layer_index,
-                            photo_effect,
-                            start_time=effect["start_time"],
-                            duration=effect["duration"]
-                        )
-
+                logger.info("Combining all")
                 # Set output path
                 # output_filename = effects_json.get("output_path", "final_output.mp4")
                 # output_path = self.output_dir / output_filename

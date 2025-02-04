@@ -5,19 +5,14 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="bab7628b-5696-4018-95d0-69fc903c57b6" name="Changes" comment="">
-      <change afterPath="$PROJECT_DIR$/app/api/v1/endpoints/audio_ai.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/app/api/v1/endpoints/effects.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/app/core/audio_ai.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/app/services/video_recommender.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.env" beforeDir="false" afterPath="$PROJECT_DIR$/.env" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/__init__.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/api/v1/api.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/api/v1/api.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/api/v1/endpoints/health.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/api/v1/endpoints/health.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/api/v1/endpoints/test.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/api/v1/endpoints/test.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/core/config.py" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/db/firebase.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/db/firebase.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/requirements.txt" beforeDir="false" afterPath="$PROJECT_DIR$/requirements.txt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/run.py" beforeDir="false" afterPath="$PROJECT_DIR$/run.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/core/effects_ai.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/core/effects_ai.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/services/assistant_service.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/services/assistant_service.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/services/video_processor_service.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/services/video_processor_service.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/utils/config.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/utils/config.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/beam.py" beforeDir="false" afterPath="$PROJECT_DIR$/beam.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -48,16 +43,18 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;developer&quot;,
-    &quot;last_opened_file_path&quot;: &quot;C:/Users/dream/PycharmProjects/backend-python/app/services&quot;,
-    &quot;settings.editor.selected.configurable&quot;: &quot;preferences.lookFeel&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "Python.video_processor_service.executor": "Run",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "git-widget-placeholder": "developer",
+    "last_opened_file_path": "C:/Users/dream/PycharmProjects/backend-python/downloads",
+    "settings.editor.selected.configurable": "preferences.lookFeel"
   }
-}</component>
+}]]></component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
+      <recent name="C:\Users\dream\PycharmProjects\backend-python\downloads" />
       <recent name="C:\Users\dream\PycharmProjects\backend-python\app\services" />
     </key>
     <key name="MoveFile.RECENT_KEYS">
