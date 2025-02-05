@@ -1,348 +1,369 @@
-from app.services.video_recommender import VideoRecommender
-from typing import List, Dict
+import asyncio
+import os
+from typing import Dict, Any
+from pathlib import Path
+
+from etv_video_editor.core.photo_gen import GeneratorManager, DalleGenerator
+
+from app.utils.config import settings
 from app.utils.logger import get_logger
+# Update video editor imports
+from etv_video_editor.core.video_processor import VideoProcessor
+from etv_video_editor.core.timeline import Timeline
+from etv_video_editor.core.audio.audio_manager import AudioManager
+from etv_video_editor.core.effects.video_clip_effect import VideoClipEffect
+from etv_video_editor.core.effects.photo_overlay_effect import PhotoOverlayEffect
+from etv_video_editor.core.effects.screen_shake_effect import ScreenShakeEffect
+from etv_video_editor.core.effects.slide_up_overlay import SlideUpOverlay
+from etv_video_editor.core.icons.manager import IconManager
+from etv_video_editor.core.icons.providers.iconfinder import IconFinderProvider
+from datetime import datetime
+from etv_video_editor.core.photos.manager import PhotoManager
+from etv_video_editor.core.photos.providers.pexels import PexelsPhotoProvider
+from etv_video_editor.core.effects.animated_image_overlay import AnimatedImageOverlay
+from etv_video_editor.core.effects.video_overlay_effect import VideoOverlayEffect
+from etv_video_editor.core.footage.manager import FootageManager
+from etv_video_editor.core.footage.pexels import PexelsProvider
 
 logger = get_logger(__name__)
 
-a = [
-    {
-        'id': 0,
-        'text': "imagine a 15-foot wave rushing through city streets but this wasn't water it",
-        'start': 0.0,
-        'end': 5.28000020980835,
-        'duration': 5.28,
-        'intent': 'story',
-        'sentiment': 'negative',
-        'tone': ['urgent', 'emotional'],
-        'pacing': 'moderate',
-        'hook_score': 'high',
-        'entities': [{'type': 'products', 'keyword': 'molasses'}],
-        'safe_keywords': ['molasses disaster', 'city streets'],
-        'ai_image_prompt': 'A colossal 15-foot wave of molasses crashing through city streets, engulfing everything in its path, depicting urgency and chaos.'
-    },
-    {
-        'id': 1,
-        'text': 'was molasses January 15th a massive tank holding 2.3 millions of gallons of',
-        'start': 5.28000020980835,
-        'end': 12.0,
-        'duration': 6.72,
-        'intent': 'story',
-        'sentiment': 'neutral',
-        'tone': ['urgent', 'emotional'],
-        'pacing': 'moderate',
-        'hook_score': 'high',
-        'entities': [{'type': 'products', 'keyword': 'molasses'}],
-        'safe_keywords': ['molasses disaster', 'Boston event'],
-        'ai_image_prompt': 'An extremely large tank poised to burst, spilling millions of gallons of molasses onto city streets, with the Boston skyline in the background on a clear January day',
-    },
-    {
-        'id': 2,
-        'text': 'molasses collapsed in Boston North End the sticky wave moved at 35 miles per',
-        'start': 12.0,
-        'end': 19.280000686645508,
-        'duration': 7.28,
-        'intent': 'story',
-        'sentiment': 'neutral',
-        'tone': ['urgent'],
-        'pacing': 'fast',
-        'hook_score': 'high',
-        'entities': [
-            {'type': 'locations', 'keyword': 'Boston'},
-            {'type': 'products', 'keyword': 'molasses'}
-        ],
-        'safe_keywords': ['molasses disaster', 'North End', '35 mph'],
-        'ai_image_prompt': 'A towering wave of molasses surging through the North End of Boston, engulfing buildings and a train in its sticky grip, as people flee in horror.',
-    },
-    {
-        'id': 3,
-        'text': 'hour crushing buildings lifting a train off its track and various things',
-        'start': 19.280000686645508,
-        'end': 26.1200008392334,
-        'duration': 6.84,
-        'intent': 'fact',
-        'sentiment': 'neutral',
-        'tone': ['urgent'],
-        'pacing': 'fast',
-        'hook_score': 'medium',
-        'entities': [
-            {'type': 'locations', 'keyword': 'Boston'},
-            {'type': 'products', 'keyword': 'molasses'}
-        ],
-        'safe_keywords': ['train derailment', 'destruction', 'Boston disaster'],
-        'ai_image_prompt': "A panicked scene of a train being lifted off its tracks and buildings being crushed by a giant wave of molasses in Boston's North End, with people fleeing in terror",
-        'recommendations': []
-    },
-    {
-        'id': 4,
-        'text': 'the cleanup took weeks people said you should smell molasses in Boston streets',
-        'start': 26.1200008392334,
-        'end': 32.959999084472656,
-        'duration': 6.84,
-        'intent': 'fact',
-        'sentiment': 'neutral',
-        'tone': ['casual'],
-        'pacing': 'moderate',
-        'hook_score': 'low',
-        'entities': [{'type': 'locations', 'keyword': 'Boston'}],
-        'safe_keywords': ['cleanup operation', 'molasses odor'],
-        'ai_image_prompt': 'Workers cleaning up the molasses-covered streets of the historic Boston North End, with traces of the sticky substance still evident, under a clear sky',
-        'recommendations': []
-    },
-    {
-        'id': 5,
-        'text': 'for decades after today local joke that on hot summer day you can still catch a',
-        'start': 32.959999084472656,
-        'end': 39.2400016784668,
-        'duration': 6.28,
-        'intent': 'story',
-        'sentiment': 'neutral',
-        'tone': ['casual', 'humorous'],
-        'pacing': 'moderate',
-        'hook_score': 'medium',
-        'entities': [
-            {'type': 'locations', 'keyword': 'Boston'},
-            {'type': 'none', 'keyword': 'none'}
-        ],
-        'safe_keywords': ['molasses', 'local lore'],
-        'ai_image_prompt': 'A whimsical Boston streetscape under the blazing summer sun, with locals smiling and making jokes about a molasses scent in the air.',
-        'recommendations': []
-    },
-    {
-        'id': 6,
-        'text': 'whiff of sweetness in this year',
-        'start': 39.2400016784668,
-        'end': 43.31999969482422,
-        'duration': 4.079998016357422,
-        'intent': 'story',
-        'sentiment': 'neutral',
-        'tone': ['casual'],
-        'pacing': 'moderate',
-        'hook_score': 'low',
-        'entities': [{'type': 'products', 'keyword': 'sweetness'}],
-        'safe_keywords': ['local lore', 'molasses'],
-        'ai_image_prompt': 'An invisible scent of sweetness drifting through Boston streets on a sunny day, with people casually walking by and a hint of molasses in the air',
-        'recommendations': []
-    }
-]
-def process_segments_for_recommendation(segments: List[Dict]) -> List[Dict]:
-    """Process full segment list with recommendations"""
-    recommender = VideoRecommender()
-    processed = []
 
-    for idx, segment in enumerate(segments):
+class VideoProcessorService:
+    def __init__(self):
+        self.project_root = Path(settings.PROJECT_ROOT)
+        self.assets_dir = self.project_root / "assets"
+        self.output_dir = self.project_root / "output"
+        self.download_dir = self.project_root / "downloads"
+        self.temp_dir = self.project_root / "temp"
+
+        # Create directories if they don't exist
+        self.assets_dir.mkdir(exist_ok=True)
+        self.output_dir.mkdir(exist_ok=True)
+
+        self.icon_manager = IconManager()
+        self.icon_manager.add_provider("iconfinder",
+                                       IconFinderProvider(
+                                           api_key="Mbp9h2KoxKaszkG1xFUMGq7qo52G0W817yEA9hCnbuqFiC5uWkHkJwvQA2yDIjpY"))
+
+        self.photo_manager = PhotoManager()
+        self.pexels_provider = PexelsPhotoProvider(api_key='bxlmmXqonVXEyyS3xXQnOkz0PFhquLSztmVZTbUDIIpo6rsfUO8jV9z6')
+        self.photo_manager.add_provider("pexels", self.pexels_provider)
+
+        self.footage_manager = FootageManager()
+        self.pexels_provider = PexelsProvider(
+            api_key="bxlmmXqonVXEyyS3xXQnOkz0PFhquLSztmVZTbUDIIpo6rsfUO8jV9z6")
+        self.footage_manager.add_provider("pexels", self.pexels_provider)
+
+        OPENAI_API_KEY = "<YOUR_OPENAI_API_KEY>"
+
+        self.gen_manager = GeneratorManager()
+        self.dalle_gen = DalleGenerator(api_key=OPENAI_API_KEY)
+        self.gen_manager.add_generator("dalle", self.dalle_gen)
+        # Ensure all directories exist
+        for directory in [self.assets_dir, self.output_dir, self.download_dir, self.temp_dir]:
+            directory.mkdir(exist_ok=True)
+            logger.debug(f"Directory status - {directory}: {directory.exists()}")
+
+    def _validate_file(self, file_path: Path, file_type: str = "file") -> bool:
+        exists = file_path.exists()
+        logger.debug(f"Validating {file_type} - Path: {file_path}, Exists: {exists}")
+        return exists
+
+    def _generate_icon_filename(self, query: str) -> str:
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        return f"{timestamp}_{query}.png"
+
+    async def _download_icon(self, keyword: str) -> str:
+        icon_filename = self._generate_icon_filename(keyword)
+        icon_path = await self.icon_manager.get_icon(
+            query=keyword,
+            filepath=str(self.download_dir / icon_filename)
+        )
+        return icon_path
+
+    async def _download_stock_photo(self, keyword: str) -> str:
+        photo_path = await self.photo_manager.get_photo(
+            query=keyword,
+            provider="pexels",
+            orientation="vertical",
+        )
+        return photo_path
+
+    async def _download_gen_photo(self, keyword: str) -> str:
+        photo_path = await self.gen_manager.get_image(
+            prompt=keyword,
+            provider="dalle",
+            size="1024x1792",
+            quality="standard"
+        )
+
+        return photo_path
+
+    async def _download_stock_video(self, keyword: str) -> str:
+        video_path = await self.footage_manager.get_video(
+            query=keyword,
+            orientation="portrait",
+            size="small"
+        )
+        return video_path
+
+    async def process_video_effects(
+            self,
+            video_filename: str,
+            output_path: str,
+            effects_json: Dict[str, Any]
+    ) -> Dict[str, Any]:
         try:
-            # Get last 2 previous segments
-            prev_segments = processed[-2:] if idx > 0 else []
+            video_path = self.download_dir / video_filename
+            if not video_path.exists():
+                logger.error(f"Video file not found: {video_filename}")
+                return {
+                    "status": "error",
+                    "error": f"Video file not found: {video_filename}"
+                }
 
-            # Add duration if missing
-            if 'duration' not in segment:
-                segment['duration'] = segment['end'] - segment['start']
+            logger.info(f"Video file not found: {effects_json}")
 
-            # Get recommendations
-            recommendations = recommend_assets_and_layouts(segment, prev_segments)
+            # Validate effects_json structure
+            if not isinstance(effects_json, dict):
+                logger.error(f"Invalid effects_json format: {type(effects_json)}")
+                return {
+                    "status": "error",
+                    "error": "Invalid effects JSON format"
+                }
 
-            # Add to processed segment
-            processed_segment = {**segment, 'recommendations': recommendations}
-            processed.append(processed_segment)
+            try:
+                # Initialize components
+                logger.info("Initializing video processor components")
+                video_proc = VideoProcessor(str(video_path))
+                timeline = Timeline()
+                timeline.set_fps(video_proc.fps)
+
+                # Fix: Initialize AudioManager with temp_dir
+                audio_manager = AudioManager(temp_dir=str(self.temp_dir))  # Convert Path to string
+
+                # Fix: Extract audio before processing effects
+                if effects_json.get("extract_original_audio", False):
+                    logger.info("Extracting original audio")
+                    audio_manager.extract_audio_from_video(str(video_path))
+
+                # Process layers
+                logger.info("Processing video layers")
+                layer_map = {}
+                layers = effects_json.get("layers", [{"name": "main_layer"}])
+                for i, layer_config in enumerate(layers):
+                    layer = timeline.add_layer(layer_config["name"])
+                    layer_map[layer_config["name"]] = i
+                    if "visible" in layer_config:
+                        layer.visible = layer_config["visible"]
+                    if "opacity" in layer_config:
+                        layer.opacity = layer_config["opacity"]
+
+                # Process audio effects with validation
+                for audio in effects_json.get("audio_effects", []):
+                    audio_path = self.assets_dir / audio["file"]
+                    logger.debug(f"Processing audio file: {audio_path}")
+
+                    if not self._validate_file(audio_path, "audio"):
+                        logger.error(f"Audio file not found: {audio_path}")
+                        continue  # Skip this audio file but continue processing
+
+                    logger.info(f"Adding audio effect: {audio_path}")
+                    audio_manager.add_audio(
+                        str(audio_path),  # Convert Path to string
+                        start_time=audio["start_time"],
+                        duration=audio.get("duration")
+                    )
+
+                # Process visual effects
+                logger.info("Processing visual effects")
+                for effect in effects_json.get("visual_effects", []):
+                    effect_type = effect.get("type")
+                    logger.info(f"Applying effect: {effect_type}")
+                    layer_name = effect.get("layer", "main_layer")
+                    layer_index = layer_map.get(layer_name, 0)
+
+                    if effect["type"] == "screen_shake":
+                        shake_effect = ScreenShakeEffect(
+                            intensity=effect.get("intensity", 10)
+                        )
+                        timeline.add_effect(
+                            layer_index,
+                            shake_effect,
+                            start_time=effect["start_time"],
+                            duration=effect["duration"]
+                        )
+                    elif effect["type"] == "SlideUpOverlay":
+                        keyword = effect.get("keyword", "joke")
+
+                        logger.info(f"Adding SlideUpOverlay: {keyword}")
+
+                        icon_path = await self._download_icon(keyword)
+
+                        if icon_path:  # Add check for successful icon download
+                            slide_effect = SlideUpOverlay(icon_path)
+                            slide_effect.parameters.update({
+                                'start_time': effect["start_time"],
+                                'duration': effect["duration"],
+                                'animation_duration': 0.1,
+                                'width_percentage': 0.45
+                            })
+                            timeline.add_effect(layer_index, slide_effect,
+                                                start_time=effect["start_time"],
+                                                duration=effect["duration"])
+
+                            logger.info(f"Adding bubble pop sound at {effect["start_time"]}")
+                            audio_manager.add_audio(
+                                str(self.assets_dir / "bubble-pop.mp3"),
+                                start_time=effect["start_time"],
+                                duration=1  # Short duration for pop sound
+                            )
+
+                            logger.info(f"Added: {keyword}")
+
+                    elif effect["type"] == "AnimatedImageOverlay":
+                        try:
+                            # Debug print
+                            keyword = effect.get("keyword", "joke")
+
+                            print(f"Attempting to get photo for keyword: {effect['keyword']}")
+                            photo_path = await self._download_stock_photo(keyword)
+                            # Get photo with explicit provider
+
+                            print(f"Downloaded photo path: {photo_path}")
+
+                            if photo_path and os.path.exists(photo_path):  # Verify file exists
+                                animated_overlay = AnimatedImageOverlay(photo_path)
+                                animated_overlay.parameters.update({
+                                    'start_time': effect["start_time"],
+                                    'duration': effect["duration"],
+                                    'zoom_range': 0.15,
+                                    'zoom_speed': 1.0
+                                })
+                                timeline.add_effect(layer_index, animated_overlay,
+                                                    start_time=effect["start_time"],
+                                                    duration=effect["duration"])
+                            else:
+                                print(f"Failed to get valid photo path for {effect['keyword']}")
+
+                        except Exception as e:
+                            print(f"Error in AnimatedImageOverlay effect: {str(e)}")
+
+                    elif effect["type"] == "AnimatedGenerativeImageOverlay":
+                        try:
+                            # Debug print
+                            print(f"Attempting to get photo for keyword: {effect['keyword']}")
+                            keyword = effect.get("keyword", "joke")
+
+                            # Ensure the provider is properly initialized before each use
+                            photo_path = await self._download_gen_photo(keyword)
+
+                            if photo_path and os.path.exists(photo_path):  # Verify file exists
+                                animated_overlay = AnimatedImageOverlay(photo_path)
+                                animated_overlay.parameters.update({
+                                    'start_time': effect["start_time"],
+                                    'duration': effect["duration"],
+                                    'zoom_range': 0.15,
+                                    'zoom_speed': 1.0
+                                })
+                                timeline.add_effect(layer_index, animated_overlay,
+                                                    start_time=effect["start_time"],
+                                                    duration=effect["duration"])
+                            else:
+                                print(f"Failed to get valid photo path for {effect['keyword']}")
+
+                        except Exception as e:
+                            print(f"Error in AnimatedImageOverlay effect: {str(e)}")
+
+                    elif effect["type"] == "VideoOverlayEffect":
+                        try:
+                            # Debug print
+                            print(f"Attempting to get photo for keyword: {effect['keyword']}")
+
+                            keyword = effect.get("keyword", "joke")
+
+                            print(f"Attempting to get photo for keyword: {effect['keyword']}")
+                            video_path = await self._download_stock_video(keyword)
+
+                            print(f"Downloaded photo path: {video_path}")
+
+                            if video_path and os.path.exists(video_path):  # Verify file exists
+
+                                video_overlay_effect = VideoOverlayEffect(video_path, start_time=effect["start_time"],
+                                                                          duration=effect["duration"])
+
+                                timeline.add_effect(layer_index, video_overlay_effect,
+                                                    start_time=effect["start_time"],
+                                                    duration=effect["duration"])
+                            else:
+                                print(f"Failed to get valid photo path for {effect['keyword']}")
+
+                        except Exception as e:
+                            print(f"Error in AnimatedImageOverlay effect: {str(e)}")
+
+                    elif effect["type"] == "photo_overlay":
+                        photo_effect = PhotoOverlayEffect(
+                            image_path=str(self.download_dir / effect["file"]),
+                            start_time=effect["start_time"],
+                            duration=effect["duration"]
+                        )
+                        if "opacity" in effect:
+                            photo_effect.opacity = effect["opacity"]
+                        timeline.add_effect(
+                            layer_index,
+                            photo_effect,
+                            start_time=effect["start_time"],
+                            duration=effect["duration"]
+                        )
+
+                # Set output path
+                # output_filename = effects_json.get("output_path", "final_output.mp4")
+                # output_path = self.output_dir / output_filename
+
+                # Process video with optimized settings
+                output_settings = {
+                    'codec': 'libx264',
+                    'audio_codec': 'aac',
+                    'bitrate': '10000k',
+                    'crf': 17,
+                    'preset': 'slow',
+                    'audio_bitrate': '320k'
+                }
+
+                logger.info(f"Processing final video to: {output_path}")
+                video_proc.process_video(
+                    output_path=str(output_path),
+                    timeline=timeline,
+                    audio_manager=audio_manager,
+                    output_settings=output_settings,
+                    preview=False
+                )
+
+            except Exception as processing_error:
+                logger.error(f"Video processing error: {str(processing_error)}", exc_info=True)
+                return {
+                    "status": "error",
+                    "error": f"Video processing failed: {str(processing_error)}"
+                }
+            finally:
+                # Cleanup
+                try:
+                    logger.info("Cleaning up resources")
+                    audio_manager.cleanup()
+                except Exception as cleanup_error:
+                    logger.error(f"Cleanup error: {str(cleanup_error)}")
+
+            return {
+                "status": "success",
+                "data": {
+                    "output_path": str(output_path)
+                },
+                "error": None
+            }
 
         except Exception as e:
-            logger.error(f"Failed processing segment {idx}: {str(e)}")
-            processed.append({**segment, 'recommendations': []})
-
-    return processed
-
-    
-def recommend_assets_and_layouts(current_segment: Dict, prev_segment: Dict) -> Dict:
-    """Recommend assets and layouts based on segment analysis"""
-    # Initialize scores with nested dictionaries for clarity
-    scores = {
-        "assets": {
-            "original_clip": 0,
-            "stock_photo": 0,
-            "stock_video": 0,
-            "ai_image": 0
-        },
-        "layouts": {
-            "full_screen": 0,
-            "split_screen": 0,
-            "centered_square": 0
-        }
-    }
-
-    # ========== CORE SCORING RULES ========== #
-
-    # 1. Intent-based scoring
-    intent_rules = {
-        "fact": {"stock_video": 15, "full_screen": 10},
-        "story": {"original_clip": 20, "ai_image": 12, "centered_square": 15},
-        "question": {"split_screen": 18, "stock_photo": 10},
-        "opinion": {"original_clip": 15, "split_screen": 12},
-        "joke": {"ai_image": 18, "centered_square": 15, "humorous": 10},
-        "howto": {"stock_video": 20, "split_screen": 18},
-        "inspirational": {"ai_image": 25, "full_screen": 20},
-        "cta": {"original_clip": 25, "full_screen": 22}
-    }
-    apply_rules(scores, intent_rules[current_segment["intent"]])
-
-    # 2. Sentiment-based adjustments
-    sentiment_weights = {
-        "positive": {"stock_photo": 10, "centered_square": 8},
-        "negative": {"ai_image": 12, "full_screen": -5},
-        "neutral": {"stock_video": 8, "split_screen": 5}
-    }
-    apply_rules(scores, sentiment_weights[current_segment["sentiment"]])
-
-    # 3. Tone-specific boosts
-    tone_boosts = {
-        "urgent": {"stock_video": 12, "full_screen": 15},
-        "humorous": {"ai_image": 15, "centered_square": 12},
-        "technical": {"split_screen": 18, "stock_video": 10},
-        "emotional": {"original_clip": 15, "ai_image": 18},
-        "casual": {"stock_photo": 12, "split_screen": 8},
-        "authoritative": {"original_clip": 18, "full_screen": 15}
-    }
-    for tone in current_segment["tone"]:
-        apply_rules(scores, tone_boosts.get(tone, {}))
-
-    # 4. Pacing considerations
-    pacing_rules = {
-        "slow": {"ai_image": 10, "centered_square": 12},
-        "moderate": {"split_screen": 10, "stock_photo": 8},
-        "fast": {"stock_video": 15, "full_screen": 12}
-    }
-    apply_rules(scores, pacing_rules[current_segment["pacing"]])
-
-    # 5. Hook score multipliers
-    hook_impact = {
-        "low": 0.8,
-        "medium": 1.0,
-        "high": 1.2
-    }
-    for key in scores["assets"]:
-        scores["assets"][key] *= hook_impact[current_segment["hook_score"]]
-    for key in scores["layouts"]:
-        scores["layouts"][key] *= hook_impact[current_segment["hook_score"]]
-
-    # 6. Entity-based logic
-    entity_boost = {
-        "brands": {"stock_video": 20, "full_screen": 15},
-        "people": {"original_clip": 18, "split_screen": 12},
-        "locations": {"stock_photo": 15, "centered_square": 10},
-        "products": {"stock_video": 18, "split_screen": 15}
-    }
-    for entity in current_segment["entities"]:
-        if entity["type"] in entity_boost:
-            apply_rules(scores, entity_boost[entity["type"]])
-
-    # ========== CONTEXTUAL RULES ========== #
-
-    # 7. Anti-repetition system - Modified for single previous segment
-    layout_history = []
-    if prev_segment and 'recommendations' in prev_segment:
-        for rec in prev_segment.get('recommendations', []):
-            if isinstance(rec, dict) and 'layout' in rec:
-                layout_history.append(rec['layout'])
-
-    for layout, score in scores["layouts"].items():
-        repeat_count = layout_history.count(layout) if layout_history else 0
-        scores["layouts"][layout] -= repeat_count * 25  # 25% penalty per repeat
-
-    # 8. AI image boost conditions
-    if (not current_segment["entities"] or
-            "abstract" in current_segment.get("keywords", []) or
-            "emotional" in current_segment["tone"]):
-        scores["assets"]["ai_image"] += 18
-
-    # 9. Duration adjustments
-    duration = current_segment["duration"]
-    if duration > 10:
-        scores["assets"]["stock_video"] -= 15
-        scores["layouts"]["split_screen"] += 12
-    elif duration > 5:
-        scores["assets"]["ai_image"] += 8
-        scores["layouts"]["centered_square"] += 10
-
-    # ========== FINAL CALCULATION ========== #
-
-    # Generate all possible combinations
-    combinations = []
-    for asset, a_score in scores["assets"].items():
-        for layout, l_score in scores["layouts"].items():
-            if is_valid_combination(asset, layout, current_segment):
-                final_score = calculate_final_score(
-                    a_score,
-                    l_score,
-                    asset,
-                    layout,
-                    prev_segment
-                )
-                combinations.append({
-                    "asset": asset,
-                    "layout": layout,
-                    "score": final_score,
-                    "reasons": generate_reasons(asset, layout, current_segment)
-                })
-
-    # Return top 3 unique combinations
-    sorted_results = sorted(combinations, key=lambda x: x["score"], reverse=True)
-    return deduplicate_results(sorted_results)[:3]
-
-
-# Helper functions
-def apply_rules(scores, rules):
-    for category, value in rules.items():
-        if category in scores["assets"]:
-            scores["assets"][category] += value
-        elif category in scores["layouts"]:
-            scores["layouts"][category] += value
-
-
-def is_valid_combination(asset, layout, segment):
-    validation_rules = {
-        ("stock_video", "split_screen"): len(segment["entities"]) > 0,
-        ("ai_image", "split_screen"): False,
-        ("stock_photo", "full_screen"): segment["duration"] < 6
-    }
-    return validation_rules.get((asset, layout), True)
-
-
-def calculate_final_score(a_score, l_score, asset, layout, prev_segment):
-    """Modified to handle single previous segment"""
-    # Diversity bonus for novel combinations
-    last_combos = []
-    if prev_segment and 'recommendations' in prev_segment:
-        recs = prev_segment.get('recommendations', [])
-        last_combos = [(r.get('asset'), r.get('layout')) for r in recs if isinstance(r, dict)]
-    
-    diversity_bonus = 20 if (asset, layout) not in last_combos else 0
-    return a_score + l_score + diversity_bonus
-
-
-def deduplicate_results(results):
-    seen = set()
-    unique = []
-    for r in results:
-        key = (r["asset"], r["layout"])
-        if key not in seen:
-            seen.add(key)
-            unique.append(r)
-    return unique
-
-
-def generate_reasons(asset, layout, segment):
-    reasons = []
-    if asset == "ai_image" and not segment["entities"]:
-        reasons.append("AI image recommended for abstract content")
-    if layout == "split_screen" and "question" in segment["intent"]:
-        reasons.append("Split screen ideal for interactive content")
-    if "high" in segment["hook_score"] and layout == "full_screen":
-        reasons.append("Full screen maximizes impact for high-engagement moments")
-    return reasons
-
-processed_segments = process_segments_for_recommendation(a)
-print("\nFinal processed segments:")
-
-for idx, segment in enumerate(processed_segments):
-    print(f"\nSegment {idx}:")
-    print(f"Text: {segment['text']}")
-    print(f"Recommendations: {segment['recommendations']}")
+            logger.error(f"Video processor service error: {str(e)}", exc_info=True)
+            return {
+                "status": "error",
+                "error": str(e)
+            }

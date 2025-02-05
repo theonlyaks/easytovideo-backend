@@ -159,6 +159,7 @@ class EffectsAI:
        'hook_score': 'high',
        'entities': [{'type': 'products', 'keyword': 'molasses'}],
        'safe_keywords': ['disaster', 'city streets'],
+       'sound_effect':'bubble_pop',
        'ai_image_prompt': 'An ominous 15-foot wave of thick, dark molasses surging through the narrow city streets, overwhelming the urban landscape, with buildings looming on either side',
        'recommendations': [
            {'asset': 'stock_video', 'layout': 'full_screen', 'score': 114.4, 'reasons': ['Full screen maximizes impact for high-engagement moments']},
@@ -177,6 +178,7 @@ class EffectsAI:
        'tone': ['urgent'],
        'pacing': 'fast',
        'hook_score': 'high',
+       'sound_effect': 'shine_ding',
        'entities': [
            {'type': 'products', 'keyword': 'molasses'},
            {'type': 'locations', 'keyword': 'Boston'}
@@ -200,6 +202,7 @@ class EffectsAI:
        'tone': ['urgent'],
        'pacing': 'fast',
        'hook_score': 'high',
+       'sound_effect': 'mouse_click',
        'entities': [
            {'type': 'locations', 'keyword': 'Boston'},
            {'type': 'products', 'keyword': 'molasses'}
@@ -223,6 +226,7 @@ class EffectsAI:
        'tone': ['urgent', 'emotional'],
        'pacing': 'moderate',
        'hook_score': 'medium',
+       'sound_effect': 'flash_whoosh_swoosh',
        'entities': [
            {'type': 'products', 'keyword': 'train'},
            {'type': 'none', 'keyword': 'buildings'}
@@ -246,6 +250,7 @@ class EffectsAI:
        'tone': ['casual'],
        'pacing': 'moderate',
        'hook_score': 'low',
+       'sound_effect': 'shine_ding',
        'entities': [
            {'type': 'locations', 'keyword': 'Boston'},
            {'type': 'products', 'keyword': 'molasses'}
@@ -269,6 +274,7 @@ class EffectsAI:
        'tone': ['humorous'],
        'pacing': 'moderate',
        'hook_score': 'low',
+       'sound_effect': 'mouse_click',
        'entities': [{'type': 'none', 'keyword': 'none'}],
        'safe_keywords': ['local joke', 'hot summer day'],
        'ai_image_prompt': 'A whimsical depiction of Boston locals laughing on a hot summer day with an ethereal aroma of molasses in the air, reminiscent of the Great Molasses Flood event',
@@ -291,6 +297,7 @@ class EffectsAI:
        'hook_score': 'low',
        'entities': [{'type': 'none', 'keyword': 'none'}],
        'safe_keywords': ['sweetness', 'local joke'],
+       'sound_effect': 'flash_whoosh_swoosh',
        'ai_image_prompt': 'An intangible scent of molasses wafting through the summer air in Boston, evoking memories of an old local legend, with people smiling subtly as they recognize the familiar aroma',
        'recommendations': [
            {'asset': 'stock_photo', 'layout': 'centered_square', 'score': 74.0, 'reasons': []},

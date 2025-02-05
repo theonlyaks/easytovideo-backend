@@ -256,6 +256,13 @@ class VideoProcessorService:
                 layer_name="overlay_layer"
 
                 logger.info("Processing segments")
+                bg_music_path = self.assets_dir / f"bg_suspense.mp3"
+                audio_manager.add_audio(
+                    str(bg_music_path),
+                    start_time=0,
+                    volume=0.1,
+                    loop=True
+                )
 
                 logger.info("Processing segments")
                 for segment in segments:
@@ -284,7 +291,19 @@ class VideoProcessorService:
                     try:
                         # Determine if the asset is a video based on asset type
                         is_video = asset_type in ['stock_video', 'original_clip']
-                        
+
+                        # Fix the path concatenation by using proper Path methods
+                        sound_effect = segment.get('sound_effect')
+                        if sound_effect:
+                            audio_path = self.assets_dir / f"{sound_effect}.mp3"
+                            if self._validate_file(audio_path, "audio"):
+                                audio_manager.add_audio(
+                                    str(audio_path),
+                                    start_time=start_time,
+                                    duration=duration,
+                                    volume=0.2
+                                )
+
                         if layout == "full_screen":
                             logger.info(f"Applying asset stock video full screen{asset_path}")
                             if asset_path and os.path.exists(asset_path):
