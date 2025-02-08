@@ -3,6 +3,7 @@ import os
 from typing import Dict, Any
 from pathlib import Path
 import random  # Add this at the top with other imports
+import cv2  # Add this at the top with other imports
 
 from etv_video_editor.core.effects.square_frame_effect import SquareFrameEffect
 from etv_video_editor.core.photo_gen import GeneratorManager, DalleGenerator
@@ -24,6 +25,8 @@ from etv_video_editor.core.effects.video_overlay_effect import VideoOverlayEffec
 from etv_video_editor.core.footage.manager import FootageManager
 from etv_video_editor.core.footage.pexels import PexelsProvider
 from etv_video_editor.core.effects.full_screen_effect import FullScreenEffect
+from etv_video_editor.core.utils.thumbnail_extractor import ThumbnailExtractor
+from etv_video_editor.core.utils.video_clipper import VideoClipper
 
 logger = get_logger(__name__)
 
@@ -63,6 +66,8 @@ class VideoProcessorService:
             directory.mkdir(exist_ok=True)
             logger.debug(f"Directory status - {directory}: {directory.exists()}")
 
+        self.used_keywords = set()  # Add this line to track used keywords
+
     def _validate_file(self, file_path: Path, file_type: str = "file") -> bool:
         exists = file_path.exists()
         logger.debug(f"Validating {file_type} - Path: {file_path}, Exists: {exists}")
@@ -81,6 +86,7 @@ class VideoProcessorService:
         return icon_path
 
     async def _download_stock_photo(self, keyword: str, orientation: str = "portrait") -> str:
+        return None
         photo_path = await self.photo_manager.get_photo(
             query=keyword,
             provider="pexels",
@@ -88,17 +94,20 @@ class VideoProcessorService:
         )
         return photo_path
 
-    async def _download_gen_photo(self, keyword: str) -> str:
+    async def _download_gen_photo(self, keyword: str, orientation: str = "portrait") -> str:
+        return None
+        size = "1024x1024" if orientation == "portrait" else "1024x1792"
         photo_path = await self.gen_manager.get_image(
             prompt=keyword,
             provider="dalle",
-            size="1024x1792",
+            size=size,
             quality="standard"
         )
 
         return photo_path
 
     async def _download_stock_video(self, keyword: str, orientation: str = "portrait") -> str:
+        return None
         video_path = await self.footage_manager.get_video(
             query=keyword,
             orientation=orientation,
@@ -117,42 +126,38 @@ class VideoProcessorService:
                 best_rec = max(recommendations, key=lambda x: x['score'])
                 layout = best_rec.get('layout')
 
-            # Determine orientation based on layout
             orientation = "horizontal" if layout in ["centered_square", "split_screen"] else "portrait"
 
-            if asset_type == "stock_video":
-                # First check entities
-                keyword = None
-                entities = segment.get('entities', [])
-                for entity in entities:
+            if asset_type in ["stock_video", "stock_photo"]:
+                # Collect all possible keywords
+                keywords = []
+                
+                # Add entity keywords
+                for entity in segment.get('entities', []):
                     if entity['type'] != 'none' and entity['keyword'] != 'none':
-                        keyword = entity['keyword']
-                        break
-
-                # Fallback to safe keywords if no valid entity
-                if not keyword:
-                    keyword = segment['safe_keywords'][0] if segment['safe_keywords'] else "abstract"
-                path = await self._download_stock_video(keyword, orientation=orientation)
-                print(path)
-                return path
+                        keywords.append(entity['keyword'])
+                
+                # Add safe keywords
+                keywords.extend(segment.get('safe_keywords', []))
+                
+                # Try each keyword until finding an unused one
+                for keyword in keywords:
+                    if keyword not in self.used_keywords:
+                        self.used_keywords.add(keyword)  # Mark as used
+                        if asset_type == "stock_video":
+                            path = await self._download_stock_video(keyword, orientation=orientation)
+                        else:  # stock_photo
+                            path = await self._download_stock_photo(keyword, orientation=orientation)
+                        if path:
+                            return path
+                
+                # If all keywords are used, log warning and skip
+                logger.warning(f"All keywords used for segment at {segment.get('start')}. Skipping.")
+                return None
 
             elif asset_type == "ai_image":
                 prompt = segment['ai_image_prompt']
                 return await self._download_gen_photo(prompt)
-
-            elif asset_type == "stock_photo":
-                keyword = None
-                entities = segment.get('entities', [])
-                for entity in entities:
-                    if entity['type'] != 'none' and entity['keyword'] != 'none':
-                        keyword = entity['keyword']
-                        break
-
-                # Fallback to safe keywords if no valid entity
-                if not keyword:
-                    keyword = segment['safe_keywords'][0] if segment['safe_keywords'] else "abstract"
-
-                return await self._download_stock_photo(keyword, orientation=orientation)
 
         except Exception as e:
             logger.error(f"Asset download error: {str(e)}")
@@ -204,12 +209,51 @@ class VideoProcessorService:
             logger.error(f"Layout application error: {str(e)}")
             return None
 
+    async def thumbnail_extractor(self, video_path: str, output_path: str) -> Dict[str, Any]:
+        """Extract thumbnail using the ThumbnailExtractor utility."""
+        try:
+            extractor = ThumbnailExtractor()
+            result = await extractor.extract_thumbnail(
+                video_path=video_path,
+                output_path=output_path
+            )
+            return result
+        except Exception as e:
+            logger.error(f"Error in thumbnail extraction: {e}")
+            return {"status": "error", "error": str(e)}
+
+    async def video_clip(self, video_path: str, start_time: float, end_time: float, download_dir: str = None, output_path: str=None):
+        """Test the video clipping functionality."""
+        try:
+            clipper = VideoClipper()
+            result = await clipper.clip_video(
+                video_path=video_path,
+                start_time=start_time,
+                end_time=end_time,
+                download_dir=download_dir,
+                output_path=output_path
+            )
+
+            if result["status"] == "success":
+                print(f"Successfully created clip at: {result['clip_path']}")
+                print(f"Clip duration: {result['duration']:.2f} seconds")
+                print(f"Total frames: {result['total_frames']}")
+            else:
+                print(f"Failed to create clip: {result['error']}")
+
+            return result
+        except Exception as e:
+            print(f"Error in video clipping: {e}")
+            return {"status": "error", "error": str(e)}
+
     async def process_video_effects(
         self,
         video_filename: str,
         output_path:str,
         segments: list
     ) -> Dict[str, Any]:
+        # Reset used keywords at the start of processing
+        self.used_keywords.clear()
         try:
             video_path = self.download_dir / video_filename
             if not video_path.exists():
@@ -328,7 +372,7 @@ class VideoProcessorService:
                                 effect = SquareFrameEffect(
                                                     start_time=start_time,
                                                     duration=duration,
-                                                    padding_percent=10,
+                                                    padding_percent=4,
                                                     is_video=is_video,
                                                     media_path=asset_path,
                                                     corner_radius=5,

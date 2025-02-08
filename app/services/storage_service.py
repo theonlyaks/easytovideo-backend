@@ -5,6 +5,7 @@ import os
 from app.db.firebase import bucket
 from app.utils.logger import get_logger
 from app.utils.config import settings
+from firebase_admin import storage
 
 logger = get_logger(__name__)
 
@@ -155,3 +156,29 @@ class StorageService:
                 "error": str(e),
                 "file_path": str(file_path) if 'file_path' in locals() else None
             }
+
+    async def get_permanent_url(self, storage_path: str) -> str:
+        """Generate a permanent (non-expiring) URL for a file in storage."""
+        try:
+            logger.info(f"Generating permanent URL for: {storage_path}")
+            
+            # Get bucket reference
+            bucket = storage.bucket()
+            blob = bucket.blob(storage_path)
+            
+            if not blob.exists():
+                logger.error(f"Blob does not exist: {storage_path}")
+                return None
+            
+            # Generate direct public URL without modifying ACL
+            # Format: https://storage.googleapis.com/BUCKET_NAME/OBJECT_PATH
+            bucket_name = bucket.name
+            encoded_path = storage_path.replace("/", "%2F")
+            public_url = f"https://storage.googleapis.com/{bucket_name}/{encoded_path}"
+            
+            logger.info(f"Generated public URL: {public_url}")
+            return public_url
+            
+        except Exception as e:
+            logger.error(f"Error generating permanent URL: {str(e)}", exc_info=True)
+            return None

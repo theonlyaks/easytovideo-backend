@@ -1,20 +1,19 @@
-from typing import Dict, Any, Literal
+from typing import Dict, Any
 from pathlib import Path
 from fastapi import HTTPException
 from app.utils.config import settings
 from app.utils.logger import get_logger
 from app.services.whisper_service import transcribe_audio
 from app.services.audio_service import AudioService
-from app.services.assistant_service import get_assistant_response
 from app.services.video_processor_service import VideoProcessorService
 from app.services.firebase_service import FirebaseService
 from app.services.storage_service import StorageService
 from app.utils.common import generate_unique_filename
 from app.utils.segments import clean_transcript_segments, process_segments_with_recommendations
 from app.utils.assistant import process_segments_with_assistant
-from firebase_admin import firestore
-import time
 from app.services.chat_completion_service import get_chat_completion
+from google.cloud import firestore as firestore_types  # Add this import
+from app.services.credit_service import CreditService
 
 logger = get_logger(__name__)
 
@@ -29,13 +28,39 @@ class EffectsAI:
         self.output_dir = Path(settings.OUTPUT_DIR)
         self.firebase_service = FirebaseService()
         self.storage_service = StorageService()
+        self.credit_service = CreditService()
 
     async def process(self, project_id: str) -> Dict[str, Any]:
         """
         Complete processing pipeline including Firebase operations and AI processing
         """
-
         try:
+            # Get project data first
+            project_data = await self.firebase_service.get_doc_by_id(
+                collection_name=settings.PROJECTS_COLLECTION,
+                doc_id=project_id
+            )
+
+            # Extract user_id
+            user_id = project_data["data"]["userId"]
+            logger.info(f"User ran out of credit{project_data["data"]}")
+            # Check credits before processing
+            has_credits = await self.credit_service.check_credits(user_id)
+            if not has_credits:
+                await self.firebase_service.update_progress(
+                    collection_name=settings.PROJECTS_COLLECTION,
+                    doc_id=project_id,
+                    status="failed",
+                    progress=0,
+                    message="Not enough credits to process video"
+                )
+                logger.info(f"User ran out of credit")
+
+                return {
+                    "status": "error",
+                    "detail": "Not enough credits to process video"
+                }
+
             # Initialize progress
             await self.firebase_service.update_progress(
                 collection_name=settings.PROJECTS_COLLECTION,
@@ -62,13 +87,39 @@ class EffectsAI:
 
             # Download input file
             storage_folder = f"user_files/{user_id}"
-            # download_result = await self.storage_service.download_file(
-            #     storage_folder=storage_folder,
-            #     filename=input_filename
-            # )
-            #
-            # if download_result["status"] == "error":
-            #     raise HTTPException(status_code=404, detail=download_result["error"])
+            download_result = await self.storage_service.download_file(
+                storage_folder=storage_folder,
+                filename=input_filename
+            )
+
+            if download_result["status"] == "error":
+                raise HTTPException(status_code=404, detail=download_result["error"])
+
+            # Add video clipping if isOriginalClip is false
+            if not project_details.get("isOriginalClip", True):
+                start_time = project_details.get("startTime", 0)
+                end_time = project_details.get("endTime", None)
+                
+                # Generate unique name for clipped file
+                clipped_filename = f"clipped_{generate_unique_filename()}"
+                clipped_path = self.downloads_dir / clipped_filename
+                
+                clip_result = await self.video_processor.video_clip(
+                    video_path=str(self.downloads_dir / input_filename),
+                    start_time=start_time,
+                    end_time=end_time,
+                    download_dir=str(self.downloads_dir),
+                    output_path=str(clipped_path)
+                )
+                
+                if clip_result["status"] == "error":
+                    raise HTTPException(status_code=500, detail=clip_result["error"])
+                
+                # Delete original downloaded file
+                await self.storage_service.delete_local_file(self.downloads_dir / input_filename)
+                
+                # Update input_filename to use clipped video
+                input_filename = clipped_filename
 
             # Update progress for AI processing
             await self.firebase_service.update_progress(
@@ -78,7 +129,7 @@ class EffectsAI:
                 progress=30,
                 message="Starting AI processing"
             )
-            input_filename='VID_20250129201731.mp4'
+            # input_filename='VID_20250129201731.mp4'
             # AI Processing Steps
             video_path = self.downloads_dir / input_filename
             output_path = self.output_dir / output_filename
@@ -91,252 +142,138 @@ class EffectsAI:
 
             # Step 1: Extract audio from video
             logger.info(f"Starting audio extraction from: {input_filename}")
-            # audio_result = await self.audio_service.extract_audio(
-            #     video_path=video_path
-            # )
-            #
-            # if audio_result["status"] == "error":
-            #     raise HTTPException(status_code=500, detail=audio_result["error"])
+            audio_result = await self.audio_service.extract_audio(
+                video_path=video_path
+            )
+
+            if audio_result["status"] == "error":
+                raise HTTPException(status_code=500, detail=audio_result["error"])
 
             # Update progress
-            # await self.firebase_service.update_progress(
-            #     collection_name=settings.PROJECTS_COLLECTION,
-            #     doc_id=project_id,
-            #     status="processing",
-            #     progress=50,
-            #     message="Audio extracted, starting transcription"
-            # )
+            await self.firebase_service.update_progress(
+                collection_name=settings.PROJECTS_COLLECTION,
+                doc_id=project_id,
+                status="processing",
+                progress=50,
+                message="Audio extracted, starting transcription"
+            )
             
             # Step 2: Transcribe the audio
             logger.info("Starting audio transcription")
-            # transcription = await transcribe_audio(
-            #     file_path=audio_result["audio_path"],
-            #     api_key=self.api_key,
-            #     language=None,
-            #     timestamp_granularities=["word", "segment"]
-            # )
+            transcription = await transcribe_audio(
+                file_path=audio_result["audio_path"],
+                api_key=self.api_key,
+                language=None,
+                timestamp_granularities=["segment"]
+            )
 
             # Clean the segments
-            # transcription['segments'] = clean_transcript_segments(transcription['segments'])
-            # logger.info(f"Cleaned transcription segments: {transcription['segments']}")
-            #
-            # # Process each segment with chat completion
-            # processed_segments = await process_segments_with_assistant(
-            #     segments=transcription['segments'],
-            #     get_completion_fn=get_chat_completion,
-            #     model=self.model,
-            #     api_key=self.api_key
-            # )
-            # logger.info(f"Processed segments without AI effects and recommendations: {processed_segments}")
-            #
-            # # Add recommendations to segments
-            # processed_segments = process_segments_with_recommendations(processed_segments)
-            #
-            # # Update transcription with processed segments
-            # transcription['segments'] = processed_segments
-            # logger.info(f"Processed segments with AI effects and recommendations: {processed_segments}")
-            #
-            # # Update progress
-            # await self.firebase_service.update_progress(
-            #     collection_name=settings.PROJECTS_COLLECTION,
-            #     doc_id=project_id,
-            #     status="processing",
-            #     progress=70,
-            #     message="Processing with AI assistant"
-            # )
+            transcription['segments'] = clean_transcript_segments(transcription['segments'])
+            logger.info(f"Cleaned transcription segments: {transcription['segments']}")
 
-            processed_segments = data = [
-   {
-       'id': 0,
-       'text': "imagine a 15-foot wave rushing through city streets but this wasn't water it",
-       'start': 0.0,
-       'end': 5.28000020980835,
-       'duration': 5.28,
-       'intent': 'story',
-       'sentiment': 'neutral',
-       'tone': ['urgent', 'emotional'],
-       'pacing': 'fast',
-       'hook_score': 'high',
-       'entities': [{'type': 'products', 'keyword': 'molasses'}],
-       'safe_keywords': ['disaster', 'city streets'],
-       'sound_effect':'bubble_pop',
-       'ai_image_prompt': 'An ominous 15-foot wave of thick, dark molasses surging through the narrow city streets, overwhelming the urban landscape, with buildings looming on either side',
-       'recommendations': [
-           {'asset': 'stock_video', 'layout': 'full_screen', 'score': 114.4, 'reasons': ['Full screen maximizes impact for high-engagement moments']},
-           {'asset': 'stock_video', 'layout': 'full_screen', 'score': 112.4, 'reasons': ['Full screen maximizes impact for high-engagement moments']},
-           {'asset': 'ai_image', 'layout': 'centered_square', 'score': 110.0, 'reasons': []}
-       ]
-   },
-   {
-       'id': 1,
-       'text': 'was molasses January 15th a massive tank holding 2.3 millions of gallons of',
-       'start': 5.28000020980835,
-       'end': 12.0,
-       'duration': 6.72,
-       'intent': 'story',
-       'sentiment': 'neutral',
-       'tone': ['urgent'],
-       'pacing': 'fast',
-       'hook_score': 'high',
-       'sound_effect': 'shine_ding',
-       'entities': [
-           {'type': 'products', 'keyword': 'molasses'},
-           {'type': 'locations', 'keyword': 'Boston'}
-       ],
-       'safe_keywords': ['molasses disaster', 'tank collapse', 'Boston tragedy'],
-       'ai_image_prompt': 'A massive tank, towering over Boston streets, on the verge of rupturing, with gallons of molasses about to unleash a sticky wave in an urban landscape',
-       'recommendations': [
-           {'asset': 'stock_video', 'layout': 'centered_square', 'score': 118.0, 'reasons': []},
-           {'asset': 'stock_video', 'layout': 'full_screen', 'score': 112.4, 'reasons': ['Full screen maximizes impact for high-engagement moments']},
-           {'asset': 'stock_video', 'layout': 'split_screen', 'score': 101.0, 'reasons': []}
-       ]
-   },
-   {
-       'id': 2,
-       'text': 'molasses collapsed in Boston North End the sticky wave moved at 35 miles per',
-       'start': 12.0,
-       'end': 19.280000686645508,
-       'duration': 7.28,
-       'intent': 'fact',
-       'sentiment': 'neutral',
-       'tone': ['urgent'],
-       'pacing': 'fast',
-       'hook_score': 'high',
-       'sound_effect': 'mouse_click',
-       'entities': [
-           {'type': 'locations', 'keyword': 'Boston'},
-           {'type': 'products', 'keyword': 'molasses'}
-       ],
-       'safe_keywords': ['disaster', 'Boston North End', 'sticky wave'],
-       'ai_image_prompt': 'A colossal wave of molasses surging through the Boston North End, overwhelming buildings with its sticky presence at a startling speed, evoking a sense of urgency and disaster',
-       'recommendations': [
-           {'asset': 'stock_video', 'layout': 'full_screen', 'score': 142.4, 'reasons': ['Full screen maximizes impact for high-engagement moments']},
-           {'asset': 'stock_video', 'layout': 'split_screen', 'score': 119.0, 'reasons': []},
-           {'asset': 'stock_video', 'layout': 'centered_square', 'score': 118.0, 'reasons': []}
-       ]
-   },
-   {
-       'id': 3,
-       'text': 'hour crushing buildings lifting a train off its track and various things',
-       'start': 19.280000686645508,
-       'end': 26.1200008392334,
-       'duration': 6.84,
-       'intent': 'fact',
-       'sentiment': 'neutral',
-       'tone': ['urgent', 'emotional'],
-       'pacing': 'moderate',
-       'hook_score': 'medium',
-       'sound_effect': 'flash_whoosh_swoosh',
-       'entities': [
-           {'type': 'products', 'keyword': 'train'},
-           {'type': 'none', 'keyword': 'buildings'}
-       ],
-       'safe_keywords': ['molasses disaster', 'Boston catastrophe', 'cleanup efforts'],
-       'ai_image_prompt': 'An enormous wave of molasses lifting a train off its track amidst destruction, with crushed buildings in the backdrop, chaotic atmosphere, early 20th-century Boston',
-       'recommendations': [
-           {'asset': 'ai_image', 'layout': 'full_screen', 'score': 103.0, 'reasons': []},
-           {'asset': 'stock_video', 'layout': 'full_screen', 'score': 98.0, 'reasons': []},
-           {'asset': 'ai_image', 'layout': 'full_screen', 'score': 89.0, 'reasons': []}
-       ]
-   },
-   {
-       'id': 4,
-       'text': 'the cleanup took weeks people said you should smell molasses in Boston streets',
-       'start': 26.1200008392334,
-       'end': 32.959999084472656,
-       'duration': 6.84,
-       'intent': 'fact',
-       'sentiment': 'neutral',
-       'tone': ['casual'],
-       'pacing': 'moderate',
-       'hook_score': 'low',
-       'sound_effect': 'shine_ding',
-       'entities': [
-           {'type': 'locations', 'keyword': 'Boston'},
-           {'type': 'products', 'keyword': 'molasses'}
-       ],
-       'safe_keywords': ['cleanup', 'molasses smell', 'Boston streets'],
-       'ai_image_prompt': 'People cleaning up Boston streets flooded with molasses, with a hint of molasses scent in the air and historic buildings in the background',
-       'recommendations': [
-           {'asset': 'stock_video', 'layout': 'split_screen', 'score': 89.80000000000001, 'reasons': []},
-           {'asset': 'stock_photo', 'layout': 'split_screen', 'score': 84.4, 'reasons': []},
-           {'asset': 'stock_video', 'layout': 'centered_square', 'score': 76.4, 'reasons': []}
-       ]
-   },
-   {
-       'id': 5,
-       'text': 'for decades after today local joke that on hot summer day you can still catch a',
-       'start': 32.959999084472656,
-       'end': 39.2400016784668,
-       'duration': 6.28,
-       'intent': 'story',
-       'sentiment': 'neutral',
-       'tone': ['humorous'],
-       'pacing': 'moderate',
-       'hook_score': 'low',
-       'sound_effect': 'mouse_click',
-       'entities': [{'type': 'none', 'keyword': 'none'}],
-       'safe_keywords': ['local joke', 'hot summer day'],
-       'ai_image_prompt': 'A whimsical depiction of Boston locals laughing on a hot summer day with an ethereal aroma of molasses in the air, reminiscent of the Great Molasses Flood event',
-       'recommendations': [
-           {'asset': 'stock_photo', 'layout': 'centered_square', 'score': 81.2, 'reasons': []},
-           {'asset': 'original_clip', 'layout': 'centered_square', 'score': 67.6, 'reasons': []},
-           {'asset': 'stock_photo', 'layout': 'centered_square', 'score': 58.0, 'reasons': []}
-       ]
-   },
-   {
-       'id': 6,
-       'text': 'whiff of sweetness in this year',
-       'start': 39.2400016784668,
-       'end': 43.31999969482422,
-       'duration': 4.08,
-       'intent': 'story',
-       'sentiment': 'neutral',
-       'tone': ['emotional', 'casual'],
-       'pacing': 'moderate',
-       'hook_score': 'low',
-       'entities': [{'type': 'none', 'keyword': 'none'}],
-       'safe_keywords': ['sweetness', 'local joke'],
-       'sound_effect': 'flash_whoosh_swoosh',
-       'ai_image_prompt': 'An intangible scent of molasses wafting through the summer air in Boston, evoking memories of an old local legend, with people smiling subtly as they recognize the familiar aroma',
-       'recommendations': [
-           {'asset': 'stock_photo', 'layout': 'centered_square', 'score': 74.0, 'reasons': []},
-           {'asset': 'original_clip', 'layout': 'split_screen', 'score': 66.4, 'reasons': []},
-           {'asset': 'ai_image', 'layout': 'full_screen', 'score': 62.0, 'reasons': []}
-       ]
-   }
-]
+            # Process each segment with chat completion
+            processed_segments = await process_segments_with_assistant(
+                segments=transcription['segments'],
+                get_completion_fn=get_chat_completion,
+                model=self.model,
+                api_key=self.api_key
+            )
+            logger.info(f"Processed segments without AI effects and recommendations: {processed_segments}")
+
+            # Add recommendations to segments
+            processed_segments = process_segments_with_recommendations(processed_segments)
+
+            # Update transcription with processed segments
+            transcription['segments'] = processed_segments
+            logger.info(f"Processed segments with AI effects and recommendations: {processed_segments}")
+            # Update progress
+            await self.firebase_service.update_progress(
+                collection_name=settings.PROJECTS_COLLECTION,
+                doc_id=project_id,
+                status="processing",
+                progress=70,
+                message="Processing with AI assistant"
+            )
 
             # Step 4: Process video with effects
             video_result = await self.video_processor.process_video_effects(
                 video_filename=input_filename,
-                output_path=output_path,
+                output_path=str(output_path),
                 segments=processed_segments
             )
 
             if video_result["status"] == "error":
                 raise HTTPException(status_code=500, detail=video_result["error"])
 
+            # Generate thumbnail from output video
+            logger.info("Starting thumbnail generation from output video")
+            thumbnail_filename = f"thumbnail_{output_filename.rsplit('.', 1)[0]}.jpg"
+            thumbnail_path = self.output_dir / thumbnail_filename
+            logger.info(f"Thumbnail will be saved to: {thumbnail_path}")
+            
+            thumbnail_result = await self.video_processor.thumbnail_extractor(
+                video_path=str(output_path),  # Use output video path instead of input
+                output_path=str(thumbnail_path)
+            )
+            logger.info(f"Thumbnail extraction result: {thumbnail_result}")
+
+            if thumbnail_result["status"] == "error":
+                logger.error(f"Thumbnail extraction failed: {thumbnail_result['error']}")
+                raise HTTPException(status_code=500, detail=thumbnail_result["error"])
+
+            # Upload thumbnail
+            thumbnail_storage_path = f"user_files/{user_id}/thumbnails/{thumbnail_filename}"
+            logger.info(f"Uploading thumbnail to: {thumbnail_storage_path}")
+            
+            thumbnail_upload_result = await self.storage_service.upload_file(
+                file_path=str(thumbnail_path),
+                destination_path=thumbnail_storage_path
+            )
+            logger.info(f"Thumbnail upload result: {thumbnail_upload_result}")
+
+            if thumbnail_upload_result["status"] == "error":
+                logger.error(f"Thumbnail upload failed: {thumbnail_upload_result['error']}")
+                raise HTTPException(status_code=500, detail=thumbnail_upload_result["error"])
+
+            # Get permanent thumbnail URL
+            logger.info(f"Generating permanent URL for thumbnail: {thumbnail_storage_path}")
+            thumbnail_url = await self.storage_service.get_permanent_url(thumbnail_storage_path)
+            
+            if not thumbnail_url:
+                logger.error("Failed to generate permanent thumbnail URL")
+                # Continue processing but log the file details for debugging
+                logger.error(f"Thumbnail file details - Path: {thumbnail_path}, Storage Path: {thumbnail_storage_path}")
+            else:
+                logger.info(f"Generated thumbnail URL: {thumbnail_url}")
+
             # Clean up audio files
-            # await self.audio_service.clean_temp_files(audio_result["audio_path"])
+            await self.audio_service.clean_temp_files(audio_result["audio_path"])
 
             # Upload processed file
             output_storage_path = f"user_files/{user_id}/{output_filename}"
             output_file_path = str(output_path)
-            
-            # upload_result = await self.storage_service.upload_file(
-            #     file_path=output_file_path,
-            #     destination_path=output_storage_path
-            # )
-            #
-            # if upload_result["status"] == "error":
-            #     raise HTTPException(status_code=500, detail=upload_result["error"])
 
-            # # Cleanup local files
-            # cleanup_results = {
-            #     "input": await self.storage_service.delete_local_file(video_path),
-            #     "output": await self.storage_service.delete_local_file(output_path)
-            # }
+            logger.info(f"Uploading processed file... {output_file_path}")
+
+
+            upload_result = await self.storage_service.upload_file(
+                file_path=output_file_path,
+                destination_path=output_storage_path
+            )
+
+            logger.info(f"Upload result{upload_result}")
+
+            if upload_result["status"] == "error":
+                raise HTTPException(status_code=500, detail=upload_result["error"])
+
+            logger.info(f"Cleaning up files")
+
+            # Cleanup local files
+            cleanup_results = {
+                "input": await self.storage_service.delete_local_file(video_path),
+                "output": await self.storage_service.delete_local_file(output_path)
+            }
+            logger.info(f"Wrapping up")
 
             # Update project document
             update_result = await self.firebase_service.update_doc(
@@ -345,26 +282,34 @@ class EffectsAI:
                 data={
                     'outputFileName': output_filename,
                     'outputStoragePath': output_storage_path,
+                    'thumbnailUrl': thumbnail_url,
                     'status': 'completed',
                     'progress': 100,
-                    'updatedAt': firestore.SERVER_TIMESTAMP
+                    'updatedAt': firestore_types.SERVER_TIMESTAMP
                 }
             )
+
+            # Clean up thumbnail file
+            await self.storage_service.delete_local_file(thumbnail_path)
 
             return {
                 "status": "success",
                 "project": project_data,
-                # "download": download_result,
+                "download": download_result,
                 "process": video_result,
-                # "upload": upload_result,
-                # "cleanup": cleanup_results,
+                "upload": upload_result,
+                "cleanup": cleanup_results,
                 "output_filename": output_filename,
                 "output_storage_path": output_storage_path,
-                "update_result": update_result
+                "update_result": update_result,
+                "thumbnail_url": thumbnail_url,
+                "thumbnail_result": thumbnail_result,
+                "thumbnail_upload": thumbnail_upload_result,
             }
 
         except Exception as e:
-            # Update progress on error
+            logger.error(f"Error occurred during processing: {str(e)}")
+            
             await self.firebase_service.update_progress(
                 collection_name=settings.PROJECTS_COLLECTION,
                 doc_id=project_id,
@@ -372,6 +317,9 @@ class EffectsAI:
                 progress=0,
                 message=str(e)
             )
-            if isinstance(e, HTTPException):
-                raise e
+
+            # Restore credit using credit service
+            await self.credit_service.restore_credit_on_failure(project_data["data"]["userId"])
+            logger.info(f"Credit restoration attempted for user {project_data['data']['userId']}")
+
             raise HTTPException(status_code=500, detail=str(e))

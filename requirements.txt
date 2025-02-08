@@ -4,10 +4,13 @@ numpy==2.2.1
 Flask==3.1.0
 Flask-Cors==5.0.0
 python-dotenv==1.0.1
-fastapi>=0.68.0
-uvicorn>=0.15.0
+fastapi==0.109.2
+uvicorn==0.27.1
 python-multipart
 moviepy==1.0.3
 elevenlabs==1.50.3
 -e c:/Users/dream/PycharmProjects/etv-video-editor
-
+pydantic==2.10.4
+protobuf==5.29.2
+pydantic-settings==2.1.0
+etv_video_editor==0.1.0
