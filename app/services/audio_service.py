@@ -1,14 +1,14 @@
 from typing import Dict, Optional
 from pathlib import Path
-import os
 from moviepy.editor import VideoFileClip
+from app.utils.config import settings
 from app.utils.logger import get_logger
 
 logger = get_logger(__name__)
 
 class AudioService:
-    def __init__(self, output_dir: str = "temp/audio"):
-        self.output_dir = Path(output_dir)
+    def __init__(self):
+        self.output_dir = Path(settings.TEMP_AUDIO_DIR)
         self._ensure_output_dir()
 
     def _ensure_output_dir(self):

@@ -14,14 +14,15 @@ from app.utils.assistant import process_segments_with_assistant
 from app.services.chat_completion_service import get_chat_completion
 from google.cloud import firestore as firestore_types  # Add this import
 from app.services.credit_service import CreditService
+import os
 
 logger = get_logger(__name__)
 
 class EffectsAI:
     def __init__(self):
         self.api_key = settings.OPENAI_API_KEY
-        self.model = "gpt-4-1106-preview"  # Add model parameter
-        self.audio_service = AudioService()
+        self.model = "gpt-4-1106-preview"
+        self.audio_service = AudioService()  # No need to pass output_dir
         self.downloads_dir = Path(settings.DOWNLOADS_DIR)
         self.assistant_id = settings.OPENAI_ASSISTANT_SEGMENT_ANALYSER
         self.video_processor = VideoProcessorService()
@@ -282,7 +283,7 @@ class EffectsAI:
                 data={
                     'outputFileName': output_filename,
                     'outputStoragePath': output_storage_path,
-                    'thumbnailUrl': thumbnail_url,
+                    'thumbnailFilename':thumbnail_filename,
                     'status': 'completed',
                     'progress': 100,
                     'updatedAt': firestore_types.SERVER_TIMESTAMP
@@ -302,9 +303,8 @@ class EffectsAI:
                 "output_filename": output_filename,
                 "output_storage_path": output_storage_path,
                 "update_result": update_result,
+                "thumbnail_filename":thumbnail_filename,
                 "thumbnail_url": thumbnail_url,
-                "thumbnail_result": thumbnail_result,
-                "thumbnail_upload": thumbnail_upload_result,
             }
 
         except Exception as e:

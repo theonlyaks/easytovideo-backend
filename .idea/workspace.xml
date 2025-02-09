@@ -5,13 +5,27 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="bab7628b-5696-4018-95d0-69fc903c57b6" name="Changes" comment="">
+      <change afterPath="$PROJECT_DIR$/serverless.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/app/core/effects_ai.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/core/effects_ai.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/services/storage_service.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/services/storage_service.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/services/audio_service.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/services/audio_service.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/app/services/video_processor_service.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/services/video_processor_service.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/utils/assistant.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/utils/assistant.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/beam.py" beforeDir="false" afterPath="$PROJECT_DIR$/beam.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/utils/config.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/utils/config.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/assets/bg_suspense.mp3" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/assets/bubble_pop.mp3" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/assets/camera-shutter-shots.mp3" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/assets/cinematic-whoosh-to-sub-drop.mp3" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/assets/flash_whoosh_swoosh.mp3" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/assets/hissing-whoosh-to-deep.mp3" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/assets/historical-antiques-cash-register-open-ding.mp3" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/assets/keyboard-fast-typing.mp3" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/assets/message-pop-up-social-network.mp3" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/assets/mouse_click.mp3" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/assets/shine_ding.mp3" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/assets/whoosh-fast.mp3" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/beam.py" beforeDir="false" />
       <change beforePath="$PROJECT_DIR$/requirements.txt" beforeDir="false" afterPath="$PROJECT_DIR$/requirements.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/run.py" beforeDir="false" afterPath="$PROJECT_DIR$/run.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />

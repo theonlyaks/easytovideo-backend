@@ -3,6 +3,8 @@ import logging
 from app import create_app
 from app.utils.config import settings  # Updated import path
 from app.utils.logger import get_logger  # Updated import path
+# -e c:/Users/dream/PycharmProjects/etv-video-editor
+# git+https://oauth2:<YOUR_GITLAB_TOKEN>@gitlab.com/easytovideo/etv-video-editor.git@v0.1.3
 
 # Configure root logger for uvicorn
 logging.basicConfig(level=settings.LOG_LEVEL)

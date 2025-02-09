@@ -3,7 +3,6 @@ import os
 from typing import Dict, Any
 from pathlib import Path
 import random  # Add this at the top with other imports
-import cv2  # Add this at the top with other imports
 
 from etv_video_editor.core.effects.square_frame_effect import SquareFrameEffect
 from etv_video_editor.core.photo_gen import GeneratorManager, DalleGenerator
@@ -81,37 +80,39 @@ class VideoProcessorService:
         icon_filename = self._generate_icon_filename(keyword)
         icon_path = await self.icon_manager.get_icon(
             query=keyword,
-            filepath=str(self.download_dir / icon_filename)
-        )
+            filepath=str(self.download_dir / icon_filename),
+            )
         return icon_path
 
     async def _download_stock_photo(self, keyword: str, orientation: str = "portrait") -> str:
-        return None
+        # return None
         photo_path = await self.photo_manager.get_photo(
             query=keyword,
             provider="pexels",
             orientation=orientation,
+            download_dir=self.download_dir
         )
         return photo_path
 
     async def _download_gen_photo(self, keyword: str, orientation: str = "portrait") -> str:
-        return None
+        # return None
         size = "1024x1024" if orientation == "portrait" else "1024x1792"
         photo_path = await self.gen_manager.get_image(
             prompt=keyword,
             provider="dalle",
             size=size,
-            quality="standard"
+            quality="standard",
+            download_dir=self.download_dir
         )
 
         return photo_path
 
     async def _download_stock_video(self, keyword: str, orientation: str = "portrait") -> str:
-        return None
         video_path = await self.footage_manager.get_video(
             query=keyword,
             orientation=orientation,
-            size="small"
+            size="small",
+            download_dir=self.download_dir
         )
         print(video_path)
         return video_path
