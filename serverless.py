@@ -2,7 +2,7 @@ from beam import endpoint, Image, task_queue, Volume
 from app.core.effects_ai import EffectsAI
 import asyncio
 
-VOLUME_PATH = "/etv-backend"  # Changed from relative path to absolute volume path
+VOLUME_PATH = "./etv-backend"  # Changed from relative path to absolute volume path
 
 @endpoint(
     name="quickstart",
@@ -34,7 +34,7 @@ def predict(**inputs):
             "moviepy==1.0.3",
             "elevenlabs==1.50.3",
             "pydantic-settings==2.1.0",
-            "git+https://oauth2:<YOUR_GITLAB_TOKEN>@gitlab.com/easytovideo/etv-video-editor.git@v0.1.3",
+            "git+https://oauth2:<YOUR_GITLAB_TOKEN>@gitlab.com/easytovideo/etv-video-editor.git@v0.1.6",
             "pydantic==2.10.4",
             "protobuf==4.25.1"
         ],
@@ -51,5 +51,7 @@ def effects_ai(**inputs):
     print(f"Request received{inputs.get('projectId')}")
     effects = EffectsAI()
     # Run the async function in an event loop
+    print(f"Request received{inputs.get('projectId')}")
+
     return asyncio.run(effects.process(inputs.get("projectId")))
 

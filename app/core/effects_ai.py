@@ -41,6 +41,7 @@ class EffectsAI:
                 collection_name=settings.PROJECTS_COLLECTION,
                 doc_id=project_id
             )
+            print(f"Project Data {project_data["data"]}")
 
             # Extract user_id
             user_id = project_data["data"]["userId"]

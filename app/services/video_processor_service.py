@@ -277,7 +277,7 @@ class VideoProcessorService:
             try:
                 # Initialize components
                 logger.info("Initializing video processor components")
-                video_proc = VideoProcessor(str(video_path))
+                video_proc = VideoProcessor(str(video_path),temp_dir=str(self.temp_dir))
                 timeline = Timeline()
                 timeline.set_fps(video_proc.fps)
                 
@@ -285,6 +285,7 @@ class VideoProcessorService:
                 audio_manager = AudioManager(temp_dir=str(self.temp_dir))  # Convert Path to string
 
                 logger.info("Extracting original audio")
+                print(f"Extracting original audio")
 
                 audio_manager.extract_audio_from_video(str(video_path))
                 # Fix: Extract audio before processing effects
@@ -310,18 +311,23 @@ class VideoProcessorService:
                 )
 
                 logger.info("Processing segments")
+                print(f"Processing segments")
+
                 for segment in segments:
                     start_time = segment['start']
                     duration = segment['duration']
+                    print(f"Processing segments{segment}")
 
                     recommendations = segment.get('recommendations', [])
                     if not recommendations:
                         continue
 
                     best_rec = max(recommendations, key=lambda x: x['score'])
+                    print(f"Downloading asset: {best_rec['asset']}")
 
                     logger.info(f"Downloading asset: {best_rec['asset']}")
                     asset_path = await self._get_asset_for_segment(segment, best_rec['asset'])
+                    print(f"downloaded asset: {asset_path}")
 
                     if not asset_path:
                         logger.warning(f"Could not get asset for segment starting at {segment['start']}")
@@ -348,6 +354,7 @@ class VideoProcessorService:
                                     duration=duration,
                                     volume=0.2
                                 )
+                        print(f"Applying asset stock video full screen{asset_path}")
 
                         if layout == "full_screen" or best_rec['asset']=='ai_image':
                             logger.info(f"Applying asset stock video full screen{asset_path}")
@@ -418,6 +425,8 @@ class VideoProcessorService:
                         continue
                 # Process visual effects
                 logger.info("Combining all")
+                print(f"Combining all")
+
                 # Set output path
                 # output_filename = effects_json.get("output_path", "final_output.mp4")
                 # output_path = self.output_dir / output_filename
@@ -431,6 +440,7 @@ class VideoProcessorService:
                     'preset': 'slow',
                     'audio_bitrate': '320k'
                 }
+                print(f"Processing final video to: {output_path}")
 
                 logger.info(f"Processing final video to: {output_path}")
                 video_proc.process_video(
@@ -442,6 +452,7 @@ class VideoProcessorService:
                 )
 
             except Exception as processing_error:
+                print(f"Video processing error: {str(processing_error)}")
                 logger.error(f"Video processing error: {str(processing_error)}", exc_info=True)
                 return {
                     "status": "error",
@@ -450,6 +461,8 @@ class VideoProcessorService:
             finally:
                 # Cleanup
                 try:
+                    print(f"Cleaning up resources")
+
                     logger.info("Cleaning up resources")
                     audio_manager.cleanup()
                 except Exception as cleanup_error:
