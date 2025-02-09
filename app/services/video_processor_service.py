@@ -100,7 +100,7 @@ class VideoProcessorService:
         photo_path = await self.gen_manager.get_image(
             prompt=keyword,
             provider="dalle",
-            size=size,
+            size="1024x1792",
             quality="standard",
             download_dir=self.download_dir
         )
@@ -349,7 +349,7 @@ class VideoProcessorService:
                                     volume=0.2
                                 )
 
-                        if layout == "full_screen":
+                        if layout == "full_screen" or best_rec['asset']=='ai_image':
                             logger.info(f"Applying asset stock video full screen{asset_path}")
                             if asset_path and os.path.exists(asset_path):
                                 logger.info(f"Applying asset stock")
@@ -365,7 +365,7 @@ class VideoProcessorService:
                                 timeline.add_effect(layer_index, effect,
                                                     start_time=start_time,
                                                     duration=duration)
-                        if layout == "centered_square":
+                        elif layout == "centered_square":
                             logger.info(f"Applying asset stock video full screen{asset_path}")
                             if asset_path and os.path.exists(asset_path):
                                 logger.info(f"Applying asset stock")
@@ -392,7 +392,7 @@ class VideoProcessorService:
                             if asset_path and os.path.exists(asset_path):
                                 # Randomly decide if inverse should be True or False
                                 inverse_random = random.choice([True, False])
-                                
+
                                 split_effect = SplitScreenEffect(
                                     second_media_path=asset_path,
                                     start_time=start_time,
