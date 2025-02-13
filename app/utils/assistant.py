@@ -7,7 +7,7 @@ logger = get_logger(__name__)
 
 async def process_single_segment(segment: dict, get_completion_fn, model: str, api_key: str, context: dict) -> dict:
     """Helper function to process a single segment with context"""
-    system_prompt = """Analyze this audio segment and return JSON with the following structure:
+    system_prompt = """Analyze this audio segment and return JSON with the following structure (all fields must be in English):
 {
   "duration": "<SEGMENT_DURATION_IN_SECONDS>",
   "intent": "<PREDEFINED_INTENT>",
@@ -16,12 +16,13 @@ async def process_single_segment(segment: dict, get_completion_fn, model: str, a
   "pacing": "<PREDEFINED_PACING>",
   "hook_score": "<PREDEFINED_HOOK_SCORE>",
   "entities": [
-    {"type": "<ENTITY_TYPE>", "keyword": "<SPECIFIC_KEYWORD>"},
+    {"type": "<ENTITY_TYPE>", "keyword": "<SPECIFIC_KEYWORD_IN_ENGLISH>"},
     ...
   ],
-  "safe_keywords": ["<FALLBACK_KEYWORD_1>", "<FALLBACK_KEYWORD_2>", ...],
-  "ai_image_prompt": "<PROMPT_FOR_AI_IMAGE_GENERATION>",
-  "sound_effect": "<PREDEFINED_SOUND_EFFECT>"
+  "safe_keywords": ["<FALLBACK_KEYWORD_1_IN_ENGLISH>", "<FALLBACK_KEYWORD_2_IN_ENGLISH>", ...],
+  "ai_image_prompt": "<PROMPT_FOR_AI_IMAGE_GENERATION_IN_ENGLISH>",
+  "sound_effect": "<PREDEFINED_SOUND_EFFECT>",
+  "transition": "<TRANSITION_NAME>"
 }
 
 Rules:
@@ -30,9 +31,13 @@ Rules:
 3. **Safe Keywords**:
    - If duration >5 seconds, provide 2–3 keywords to avoid repetition.
    - If duration ≤5 seconds, provide 1–2 keywords.
-4. **AI Image Prompt**: Generate a vivid, context-aware description for AI tools like DALL·E.
+4. **AI Image Prompt**: Generate a vivid, context-aware description for AI tools like DALL·E. Must comply with DALL-E content policy.
 5. Use neighboring segments (previous 2 and next 2) for context.
 6. **Sound Effects**: Choose the most appropriate sound effect based on the segment content and context
+7. **Transition**: Select the most appropriate transition based on scene content, mood, and pacing
+8. **Language:** All output fields must be in English regardless of input language
+
+
 
 Predefined Values:
 - Intent: ["fact", "story", "question", "opinion", "joke", "howto", "inspirational", "cta"]
@@ -42,7 +47,7 @@ Predefined Values:
 - Hook Score: ["low", "medium", "high"]
 - Entity Types: ["brands", "people", "locations", "products", "none"]
 - Sound Effects: ["bubble_pop", "flash_whoosh_swoosh", "mouse_click", "shine_ding"]
-
+- Transitions: ["page_turn", "pixel_dissolve", "light_leak", "ripple", "wipe", "zoom", "glitch", "split_reveal", "dolly_zoom", "curtain"]
 Example Segment:
 Text: "The Great Molasses Flood occurred in Boston on January 15th, 1919."
 Context:
@@ -62,7 +67,8 @@ Output:
   ],
   "safe_keywords": ["industrial disaster", "molasses flood", "Boston history"],
 "ai_image_prompt": "A massive tank bursting, flooding a historic Boston street with molasses, people running in panic, early 20th-century setting, dramatic lighting",
-  "sound_effect": "bubble_pop"
+  "sound_effect": "bubble_pop",
+"transition": "ripple"
 } 
     """
     

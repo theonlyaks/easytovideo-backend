@@ -5,6 +5,7 @@ from pathlib import Path
 import random  # Add this at the top with other imports
 
 from etv_video_editor.core.effects.square_frame_effect import SquareFrameEffect
+from etv_video_editor.core.effects.transitions import DollyMode
 from etv_video_editor.core.photo_gen import GeneratorManager, DalleGenerator
 from etv_video_editor.core.effects.split_screen_effect import SplitScreenEffect
 
@@ -26,13 +27,16 @@ from etv_video_editor.core.footage.pexels import PexelsProvider
 from etv_video_editor.core.effects.full_screen_effect import FullScreenEffect
 from etv_video_editor.core.utils.thumbnail_extractor import ThumbnailExtractor
 from etv_video_editor.core.utils.video_clipper import VideoClipper
+from etv_video_editor.core.utils.transition_factory import TransitionFactory
+from etv_video_editor.core.effects.plain_effect import PlainEffect
 
 logger = get_logger(__name__)
 
 class VideoProcessorService:
     def __init__(self):
         self.project_root = Path(settings.PROJECT_ROOT)
-        self.assets_dir = self.project_root / "assets"
+        self.project_local_root = Path(os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
+        self.assets_dir =  self.project_local_root / "assets"
         self.output_dir = self.project_root / "output"
         self.download_dir = self.project_root / "downloads"
         self.temp_dir = self.project_root / "temp"
@@ -90,31 +94,36 @@ class VideoProcessorService:
             query=keyword,
             provider="pexels",
             orientation=orientation,
-            download_dir=self.download_dir
+            download_dir=str(self.download_dir)
         )
+        print(f"photo_path {photo_path}")
         return photo_path
 
     async def _download_gen_photo(self, keyword: str, orientation: str = "portrait") -> str:
-        # return None
+        # return 'C:\\Users\\dream\\PycharmProjects\\backend-python\\downloads\\qqw.png'
+        # return 'etv-backend/downloads/aa.png'
         size = "1024x1024" if orientation == "portrait" else "1024x1792"
         photo_path = await self.gen_manager.get_image(
             prompt=keyword,
             provider="dalle",
             size="1024x1792",
             quality="standard",
-            download_dir=self.download_dir
+            download_dir=str(self.download_dir)
         )
+        print(f"photo_path {photo_path}")
 
         return photo_path
 
     async def _download_stock_video(self, keyword: str, orientation: str = "portrait") -> str:
+        # return None
         video_path = await self.footage_manager.get_video(
             query=keyword,
             orientation=orientation,
             size="small",
-            download_dir=self.download_dir
+            download_dir=str(self.download_dir)
         )
-        print(video_path)
+        print(f"video_path {video_path}")
+
         return video_path
 
     async def _get_asset_for_segment(self, segment, asset_type):
@@ -127,7 +136,7 @@ class VideoProcessorService:
                 best_rec = max(recommendations, key=lambda x: x['score'])
                 layout = best_rec.get('layout')
 
-            orientation = "horizontal" if layout in ["centered_square", "split_screen"] else "portrait"
+            orientation = "square" if layout in ["split_screen"] else "portrait"
 
             if asset_type in ["stock_video", "stock_photo"]:
                 # Collect all possible keywords
@@ -306,22 +315,40 @@ class VideoProcessorService:
                 audio_manager.add_audio(
                     str(bg_music_path),
                     start_time=0,
-                    volume=0.1,
+                    volume=0.2,
                     loop=True
                 )
 
                 logger.info("Processing segments")
                 print(f"Processing segments")
 
-                for segment in segments:
+                for idx, segment in enumerate(segments):
                     start_time = segment['start']
                     duration = segment['duration']
-                    print(f"Processing segments{segment}")
+
+                    print(f"Processing segments {idx} {segment}")
 
                     recommendations = segment.get('recommendations', [])
                     if not recommendations:
                         continue
+                    if segment and idx == 0:  # Only apply PlainEffect for first segment
+                        print(f"Processing zero index segment")
 
+                        effect = PlainEffect(start_time=0.0, duration=0.5)
+                        effect = TransitionFactory.apply_transition(
+                            effect=effect,
+                            transition_type='dolly_zoom',
+                            params={
+                                'duration': 0.501,
+                                'blur_amount': 0.7,
+                                'mode': DollyMode.RESET
+                            }
+                        )
+                        timeline.add_effect(1, effect,
+                                            start_time=0,
+                                            duration=0.5)
+
+                        continue
                     best_rec = max(recommendations, key=lambda x: x['score'])
                     print(f"Downloading asset: {best_rec['asset']}")
 
@@ -345,30 +372,55 @@ class VideoProcessorService:
 
                         # Fix the path concatenation by using proper Path methods
                         sound_effect = segment.get('sound_effect')
+                        logger.info(f"Sound effect: {sound_effect}")
+
                         if sound_effect:
+
                             audio_path = self.assets_dir / f"{sound_effect}.mp3"
+                            logger.info(f"Sound effect path: {audio_path}")
+
                             if self._validate_file(audio_path, "audio"):
+
+                                logger.info(f"Applying sound effect: {audio_path}")
+
                                 audio_manager.add_audio(
                                     str(audio_path),
                                     start_time=start_time,
                                     duration=duration,
-                                    volume=0.2
+                                    volume=0.5
                                 )
-                        print(f"Applying asset stock video full screen{asset_path}")
+                        # print(f"Applying asset stock video full screen{asset_path}")
+                        transition = segment.get('transition', None)
+                        logger.info(f"Transition is {transition}")
 
+                        # if layout == "full_screen" or best_rec['asset']=='ai_image':
+                        # if idx == 1:
                         if layout == "full_screen" or best_rec['asset']=='ai_image':
-                            logger.info(f"Applying asset stock video full screen{asset_path}")
+                            # asset_path = self.download_dir / f"{asset_path}"
+                            logger.info(f"Applying asset full screen {asset_path}")
                             if asset_path and os.path.exists(asset_path):
-                                logger.info(f"Applying asset stock")
+                                logger.info(f"Applying asset ")
 
-                                effect = FullScreenEffect(asset_path,
+                                effect = FullScreenEffect(str(asset_path),
                                                           is_video=is_video,
                                                           start_time=start_time,
                                                           duration=duration,
-                                                          pan_amplitude=10,
-                                                          zoom_factor=1.2,
-                                                          zoom_speed=0.0012
-                                                          )
+                                                          pan_amplitude=3,
+                                                          zoom_factor=0.9,
+                                                          zoom_speed=0.02)
+                                logger.info(f"Outside Transition  FullScreenEffect is {transition}")
+
+                                if transition:
+                                    logger.info(f"Inside Transition  FullScreenEffect is {transition}")
+
+                                    effect = TransitionFactory.apply_transition(
+                                        effect=effect,
+                                        transition_type=transition,
+                                        params={
+                                            'duration': 0.5,
+                                        }
+                                    )
+
                                 timeline.add_effect(layer_index, effect,
                                                     start_time=start_time,
                                                     duration=duration)
@@ -380,15 +432,29 @@ class VideoProcessorService:
                                 effect = SquareFrameEffect(
                                                     start_time=start_time,
                                                     duration=duration,
-                                                    padding_percent=4,
+                                                    padding_percent=5,
                                                     is_video=is_video,
                                                     media_path=asset_path,
                                                     corner_radius=5,
                                                     pan_amplitude=10,
-                                                    zoom_factor=1.2,
+                                                    zoom_factor=1.0,
                                                     zoom_speed=0.0012,
+                                                    height_percent=70,
                                                     background_opacity=0.3)
 
+                                logger.info(f"Outside Transition  SquareFrameEffect is {transition}")
+
+
+                                if transition:
+                                    logger.info(f"Inside Transition  SquareFrameEffect is {transition}")
+
+                                    effect = TransitionFactory.apply_transition(
+                                        effect=effect,
+                                        transition_type=transition,
+                                        params={
+                                            'duration': 0.8,
+                                        }
+                                    )
                                 timeline.add_effect(layer_index, effect,
                                                     start_time=start_time,
                                                     duration=duration)
@@ -400,7 +466,7 @@ class VideoProcessorService:
                                 # Randomly decide if inverse should be True or False
                                 inverse_random = random.choice([True, False])
 
-                                split_effect = SplitScreenEffect(
+                                effect = SplitScreenEffect(
                                     second_media_path=asset_path,
                                     start_time=start_time,
                                     duration=duration,
@@ -411,11 +477,23 @@ class VideoProcessorService:
                                     corner_radius=15,
                                     pan_amplitude=5,
                                     zoom_speed=0.0012,
-                                    zoom_factor=1.2,
+                                    zoom_factor=1.0,
                                     inverse=inverse_random  # Random True/False value
                                 )
 
-                                timeline.add_effect(layer_index, split_effect,
+                                logger.info(f"Outside Transition  split_effect is {transition}")
+
+                                if transition:
+                                    logger.info(f"Inside Transition  split_effect is {transition}")
+
+                                    effect = TransitionFactory.apply_transition(
+                                        effect=effect,
+                                        transition_type=transition,
+                                        params={
+                                            'duration': 0.8,
+                                        }
+                                    )
+                                timeline.add_effect(layer_index, effect,
                                                     start_time=start_time,
                                                     duration=duration)
 
