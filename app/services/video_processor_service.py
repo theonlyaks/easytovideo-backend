@@ -11,6 +11,8 @@ from etv_video_editor.core.effects.split_screen_effect import SplitScreenEffect
 
 from app.utils.config import settings
 from app.utils.logger import get_logger
+from app.services.firebase_service import FirebaseService  # Add this import
+
 # Update video editor imports
 from etv_video_editor.core.video_processor import VideoProcessor
 from etv_video_editor.core.timeline import Timeline
@@ -70,6 +72,8 @@ class VideoProcessorService:
             logger.debug(f"Directory status - {directory}: {directory.exists()}")
 
         self.used_keywords = set()  # Add this line to track used keywords
+        self.firebase_service = FirebaseService()  # Add this
+        self.ai_globale_theme = None  # Add this line
 
     def _validate_file(self, file_path: Path, file_type: str = "file") -> bool:
         exists = file_path.exists()
@@ -102,9 +106,19 @@ class VideoProcessorService:
     async def _download_gen_photo(self, keyword: str, orientation: str = "portrait") -> str:
         # return 'C:\\Users\\dream\\PycharmProjects\\backend-python\\downloads\\qqw.png'
         # return 'etv-backend/downloads/aa.png'
+
+        enhanced_prompt = keyword
+        if self.ai_globale_theme:
+            enhanced_prompt = f"{keyword}. {str(self.ai_globale_theme)}"
+
+        print(f"enhanced_prompt {enhanced_prompt}")
+
+        # return 'etv-backend/downloads/aa.png'
+        # return 'C:\\Users\\dream\\PycharmProjects\\backend-python\\downloads\\q.png'
+
         size = "1024x1024" if orientation == "portrait" else "1024x1792"
         photo_path = await self.gen_manager.get_image(
-            prompt=keyword,
+            prompt=enhanced_prompt,
             provider="dalle",
             size="1024x1792",
             quality="standard",
@@ -116,6 +130,9 @@ class VideoProcessorService:
 
     async def _download_stock_video(self, keyword: str, orientation: str = "portrait") -> str:
         # return None
+        # return 'C:\\Users\\dream\\PycharmProjects\\backend-python\\assets\\sd1.mp4'
+        # return 'etv-backend/downloads/sd1.mp4'
+
         video_path = await self.footage_manager.get_video(
             query=keyword,
             orientation=orientation,
@@ -126,48 +143,32 @@ class VideoProcessorService:
 
         return video_path
 
-    async def _get_asset_for_segment(self, segment, asset_type):
+    async def _get_asset_for_segment(self, segment):
         """Helper method to download assets based on segment data"""
         try:
             # Get layout from segment's best recommendation
-            recommendations = segment.get('recommendations', [])
-            layout = None
-            if recommendations:
-                best_rec = max(recommendations, key=lambda x: x['score'])
-                layout = best_rec.get('layout')
+            layout = segment.get('layout', 'full_screen')
+            asset_type = segment.get('asset_type', 'original_clip')
+            search_keywords = segment.get('search_keywords', [])
 
             orientation = "square" if layout in ["split_screen"] else "portrait"
 
             if asset_type in ["stock_video", "stock_photo"]:
-                # Collect all possible keywords
-                keywords = []
-                
-                # Add entity keywords
-                for entity in segment.get('entities', []):
-                    if entity['type'] != 'none' and entity['keyword'] != 'none':
-                        keywords.append(entity['keyword'])
-                
-                # Add safe keywords
-                keywords.extend(segment.get('safe_keywords', []))
-                
-                # Try each keyword until finding an unused one
-                for keyword in keywords:
-                    if keyword not in self.used_keywords:
-                        self.used_keywords.add(keyword)  # Mark as used
-                        if asset_type == "stock_video":
-                            path = await self._download_stock_video(keyword, orientation=orientation)
-                        else:  # stock_photo
-                            path = await self._download_stock_photo(keyword, orientation=orientation)
-                        if path:
-                            return path
-                
-                # If all keywords are used, log warning and skip
-                logger.warning(f"All keywords used for segment at {segment.get('start')}. Skipping.")
-                return None
+
+                if asset_type == "stock_video":
+                    path = await self._download_stock_video(search_keywords[0], orientation=orientation)
+                else:  # stock_photo
+                    path = await self._download_stock_photo(search_keywords[0], orientation=orientation)
+
+                if path:
+                    return path
 
             elif asset_type == "ai_image":
                 prompt = segment['ai_image_prompt']
                 return await self._download_gen_photo(prompt)
+
+            return None
+
 
         except Exception as e:
             logger.error(f"Asset download error: {str(e)}")
@@ -256,11 +257,30 @@ class VideoProcessorService:
             print(f"Error in video clipping: {e}")
             return {"status": "error", "error": str(e)}
 
+    async def update_segment_progress(self, project_id: str, current_segment: int, total_segments: int):
+        """Update progress for segment processing"""
+        if not project_id:
+            return
+            
+        # Allocate 55% progress (from 35% to 90%) for segment processing
+        progress_per_segment = 55 / total_segments
+        base_progress = 35  # Start from 35%
+        current_progress = int(base_progress + (progress_per_segment * current_segment))
+        
+        await self.firebase_service.update_progress(
+            collection_name=settings.PROJECTS_COLLECTION,
+            doc_id=project_id,
+            status="processing",
+            progress=current_progress,
+            message=f"Processing segment {current_segment} of {total_segments}"
+        )
+
     async def process_video_effects(
         self,
         video_filename: str,
         output_path:str,
-        segments: list
+        segments: list,
+        project_id: str = None  # Add project_id parameter
     ) -> Dict[str, Any]:
         # Reset used keywords at the start of processing
         self.used_keywords.clear()
@@ -322,50 +342,49 @@ class VideoProcessorService:
                 logger.info("Processing segments")
                 print(f"Processing segments")
 
+                total_segments = len(segments)
                 for idx, segment in enumerate(segments):
+                    # Update progress for each segment
+                    await self.update_segment_progress(project_id, idx + 1, total_segments)
+                    
                     start_time = segment['start']
                     duration = segment['duration']
 
                     print(f"Processing segments {idx} {segment}")
 
-                    recommendations = segment.get('recommendations', [])
-                    if not recommendations:
-                        continue
-                    if segment and idx == 0:  # Only apply PlainEffect for first segment
-                        print(f"Processing zero index segment")
+                    # if segment and idx == 0:  # Only apply PlainEffect for first segment
+                    #     print(f"Processing zero index segment")
+                    #
+                    #     effect = PlainEffect(start_time=0.0, duration=0.5)
+                    #     effect = TransitionFactory.apply_transition(
+                    #         effect=effect,
+                    #         transition_type='dolly_zoom',
+                    #         params={
+                    #             'duration': 0.501,
+                    #             'blur_amount': 0.7,
+                    #             'mode': DollyMode.RESET
+                    #         }
+                    #     )
+                    #     timeline.add_effect(1, effect,
+                    #                         start_time=0,
+                    #                         duration=0.5)
+                    #
+                    #     continue
 
-                        effect = PlainEffect(start_time=0.0, duration=0.5)
-                        effect = TransitionFactory.apply_transition(
-                            effect=effect,
-                            transition_type='dolly_zoom',
-                            params={
-                                'duration': 0.501,
-                                'blur_amount': 0.7,
-                                'mode': DollyMode.RESET
-                            }
-                        )
-                        timeline.add_effect(1, effect,
-                                            start_time=0,
-                                            duration=0.5)
 
-                        continue
-                    best_rec = max(recommendations, key=lambda x: x['score'])
-                    print(f"Downloading asset: {best_rec['asset']}")
-
-                    logger.info(f"Downloading asset: {best_rec['asset']}")
-                    asset_path = await self._get_asset_for_segment(segment, best_rec['asset'])
+                    logger.info(f"Downloading asset:")
+                    asset_path = await self._get_asset_for_segment(segment)
                     print(f"downloaded asset: {asset_path}")
 
                     if not asset_path:
                         logger.warning(f"Could not get asset for segment starting at {segment['start']}")
-                        continue
+                        # continue
 
-
-                    asset_type = best_rec['asset']
+                    layout = segment.get('layout', 'full_screen')
+                    asset_type = segment.get('asset_type', 'original_clip')
 
                     layer_index = layer_map[layer_name]
 
-                    layout = best_rec['layout']
                     try:
                         # Determine if the asset is a video based on asset type
                         is_video = asset_type in ['stock_video', 'original_clip']
@@ -393,9 +412,26 @@ class VideoProcessorService:
                         transition = segment.get('transition', None)
                         logger.info(f"Transition is {transition}")
 
-                        # if layout == "full_screen" or best_rec['asset']=='ai_image':
-                        # if idx == 1:
-                        if layout == "full_screen" or best_rec['asset']=='ai_image':
+                        if asset_type == "original_clip":
+                            effect = PlainEffect(start_time=start_time, duration=duration)
+
+                            logger.info(f"Outside Transition  Original Clip is {transition}")
+                            if transition:
+                                logger.info(f"Inside Transition  Original Clip is {transition}")
+
+                                # Set duration based on transition type
+                                transition_duration = 0.3 if transition == 'light_leak' else 0.8
+
+                                effect = TransitionFactory.apply_transition(
+                                    effect=effect,
+                                    transition_type=transition,
+                                    params={
+                                        'duration': transition_duration,
+                                    }
+                                )
+                            timeline.add_effect(layer_index, effect, start_time=start_time, duration=duration)
+
+                        elif layout == "full_screen" or asset_type=='ai_image':
                             # asset_path = self.download_dir / f"{asset_path}"
                             logger.info(f"Applying asset full screen {asset_path}")
                             if asset_path and os.path.exists(asset_path):
@@ -410,6 +446,7 @@ class VideoProcessorService:
                                                           zoom_speed=0.02)
                                 logger.info(f"Outside Transition  FullScreenEffect is {transition}")
 
+                                # Apply transition only at the start of the effect
                                 if transition:
                                     logger.info(f"Inside Transition  FullScreenEffect is {transition}")
 
@@ -444,7 +481,7 @@ class VideoProcessorService:
 
                                 logger.info(f"Outside Transition  SquareFrameEffect is {transition}")
 
-
+                                # Apply transition only at the start of the effect
                                 if transition:
                                     logger.info(f"Inside Transition  SquareFrameEffect is {transition}")
 
@@ -483,6 +520,7 @@ class VideoProcessorService:
 
                                 logger.info(f"Outside Transition  split_effect is {transition}")
 
+                                # Apply transition only at the start of the effect
                                 if transition:
                                     logger.info(f"Inside Transition  split_effect is {transition}")
 
@@ -497,13 +535,22 @@ class VideoProcessorService:
                                                     start_time=start_time,
                                                     duration=duration)
 
-
                     except Exception as effect_error:
                         logger.error(f"Effect error: {str(effect_error)}")
                         continue
                 # Process visual effects
                 logger.info("Combining all")
                 print(f"Combining all")
+
+                # Update progress to indicate final rendering
+                if project_id:
+                    await self.firebase_service.update_progress(
+                        collection_name=settings.PROJECTS_COLLECTION,
+                        doc_id=project_id,
+                        status="processing",
+                        progress=90,
+                        message="Rendering final video"
+                    )
 
                 # Set output path
                 # output_filename = effects_json.get("output_path", "final_output.mp4")

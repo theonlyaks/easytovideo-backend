@@ -14,14 +14,33 @@ from app.utils.assistant import process_segments_with_assistant
 from app.services.chat_completion_service import get_chat_completion
 from google.cloud import firestore as firestore_types  # Add this import
 from app.services.credit_service import CreditService
+from app.services.video_engine import ViralEngine  # Add this import
+from app.services.global_theme_analyzer import GlobalThemeAnalyzer  # Add this import
 import os
 
 logger = get_logger(__name__)
 
+PROGRESS_STEPS = {
+    'STARTED': {'progress': 0, 'message': 'Starting process'},
+    'DOWNLOADING': {'progress': 5, 'message': 'Downloading input file'},
+    'DOWNLOADED': {'progress': 10, 'message': 'File downloaded successfully'},
+    'CLIPPING': {'progress': 15, 'message': 'Clipping video'},
+    'AUDIO_EXTRACTION': {'progress': 20, 'message': 'Extracting audio'},
+    'TRANSCRIPTION': {'progress': 25, 'message': 'Transcribing audio'},
+    'TRANSCRIPTION_COMPLETE': {'progress': 30, 'message': 'Transcription completed'},
+    'AI_PROCESSING': {'progress': 35, 'message': 'Processing with AI assistant'},
+    'EFFECTS_PROCESSING': {'progress': 35, 'message': 'Starting video effects'}, # Video processing starts at 35%
+    'THUMBNAIL_GENERATION': {'progress': 92, 'message': 'Generating thumbnail'},
+    'UPLOADING': {'progress': 95, 'message': 'Uploading processed file'},
+    'CLEANUP': {'progress': 98, 'message': 'Cleaning up temporary files'},
+    'COMPLETED': {'progress': 100, 'message': 'Processing completed'},
+    'FAILED': {'progress': 0, 'message': 'Processing failed'}
+}
+
 class EffectsAI:
     def __init__(self):
         self.api_key = settings.OPENAI_API_KEY
-        self.model = "gpt-4-1106-preview"
+        self.model = "gpt-4o-mini"
         self.audio_service = AudioService()  # No need to pass output_dir
         self.downloads_dir = Path(settings.DOWNLOADS_DIR)
         self.assistant_id = settings.OPENAI_ASSISTANT_SEGMENT_ANALYSER
@@ -30,12 +49,27 @@ class EffectsAI:
         self.firebase_service = FirebaseService()
         self.storage_service = StorageService()
         self.credit_service = CreditService()
+        self.viral_engine = ViralEngine()
+        self.theme_analyzer = GlobalThemeAnalyzer()
+
+    async def update_status(self, project_id: str, status_key: str, custom_message: str = None):
+        """Helper method to update progress status"""
+        progress_data = PROGRESS_STEPS[status_key]
+        await self.firebase_service.update_progress(
+            collection_name=settings.PROJECTS_COLLECTION,
+            doc_id=project_id,
+            status="processing" if status_key != 'COMPLETED' and status_key != 'FAILED' else status_key.lower(),
+            progress=progress_data['progress'],
+            message=custom_message or progress_data['message']
+        )
 
     async def process(self, project_id: str) -> Dict[str, Any]:
         """
         Complete processing pipeline including Firebase operations and AI processing
         """
         try:
+            await self.update_status(project_id, 'STARTED')
+            
             # Get project data first
             project_data = await self.firebase_service.get_doc_by_id(
                 collection_name=settings.PROJECTS_COLLECTION,
@@ -88,17 +122,20 @@ class EffectsAI:
             self.output_dir.mkdir(parents=True, exist_ok=True)
 
             # Download input file
+            await self.update_status(project_id, 'DOWNLOADING')
             storage_folder = f"user_files/{user_id}"
             download_result = await self.storage_service.download_file(
                 storage_folder=storage_folder,
                 filename=input_filename
             )
+            await self.update_status(project_id, 'DOWNLOADED')
 
             if download_result["status"] == "error":
                 raise HTTPException(status_code=404, detail=download_result["error"])
 
             # Add video clipping if isOriginalClip is false
             if not project_details.get("isOriginalClip", True):
+                await self.update_status(project_id, 'CLIPPING')
                 start_time = project_details.get("startTime", 0)
                 end_time = project_details.get("endTime", None)
                 
@@ -143,6 +180,7 @@ class EffectsAI:
                 )
 
             # Step 1: Extract audio from video
+            await self.update_status(project_id, 'AUDIO_EXTRACTION')
             logger.info(f"Starting audio extraction from: {input_filename}")
             audio_result = await self.audio_service.extract_audio(
                 video_path=video_path
@@ -152,6 +190,7 @@ class EffectsAI:
                 raise HTTPException(status_code=500, detail=audio_result["error"])
 
             # Update progress
+            await self.update_status(project_id, 'TRANSCRIPTION')
             await self.firebase_service.update_progress(
                 collection_name=settings.PROJECTS_COLLECTION,
                 doc_id=project_id,
@@ -168,12 +207,27 @@ class EffectsAI:
                 language=None,
                 timestamp_granularities=["segment"]
             )
+            await self.update_status(project_id, 'TRANSCRIPTION_COMPLETE')
 
+            print(f"{transcription['text']}")
+
+            # Analyze global theme
+            global_theme = await self.theme_analyzer.analyze_transcript(
+                full_text=transcription['text'],
+                get_completion_fn=get_chat_completion,
+                model=self.model,
+                api_key=self.api_key
+            )
+            logger.info(f"Global theme analysis: {global_theme}")
+
+            # Set global theme in video processor
+            self.video_processor.ai_globale_theme = global_theme
             # Clean the segments
             transcription['segments'] = clean_transcript_segments(transcription['segments'])
             logger.info(f"Cleaned transcription segments: {transcription['segments']}")
 
             # Process each segment with chat completion
+            await self.update_status(project_id, 'AI_PROCESSING')
             processed_segments = await process_segments_with_assistant(
                 segments=transcription['segments'],
                 get_completion_fn=get_chat_completion,
@@ -182,12 +236,17 @@ class EffectsAI:
             )
             logger.info(f"Processed segments without AI effects and recommendations: {processed_segments}")
 
-            # Add recommendations to segments
-            processed_segments = process_segments_with_recommendations(processed_segments)
+            # Process with Viral Engine
+            logger.info("Processing segments with Viral Engine")
+            viral_processed_segments = self.viral_engine.process_all_segments(processed_segments)
+            logger.info(f"Viral engine processed segments: {viral_processed_segments}")
 
-            # Update transcription with processed segments
-            transcription['segments'] = processed_segments
-            logger.info(f"Processed segments with AI effects and recommendations: {processed_segments}")
+            # Update transcription with viral processed segments
+            transcription['segments'] = viral_processed_segments
+            logger.info(f"Final processed segments: {viral_processed_segments}")
+
+
+            
             # Update progress
             await self.firebase_service.update_progress(
                 collection_name=settings.PROJECTS_COLLECTION,
@@ -198,17 +257,21 @@ class EffectsAI:
             )
 
             # Step 4: Process video with effects
+            await self.update_status(project_id, 'EFFECTS_PROCESSING')
             video_result = await self.video_processor.process_video_effects(
                 video_filename=input_filename,
                 output_path=str(output_path),
-                segments=processed_segments
+                segments=viral_processed_segments,
+                project_id=project_id  # Add this parameter
             )
+            # return
 
             # return  None
             if video_result["status"] == "error":
                 raise HTTPException(status_code=500, detail=video_result["error"])
 
             # Generate thumbnail from output video
+            await self.update_status(project_id, 'THUMBNAIL_GENERATION')
             logger.info("Starting thumbnail generation from output video")
             thumbnail_filename = f"thumbnail_{output_filename.rsplit('.', 1)[0]}.jpg"
             thumbnail_path = self.output_dir / thumbnail_filename
@@ -225,6 +288,7 @@ class EffectsAI:
                 raise HTTPException(status_code=500, detail=thumbnail_result["error"])
 
             # Upload thumbnail
+            await self.update_status(project_id, 'UPLOADING')
             thumbnail_storage_path = f"user_files/{user_id}/thumbnails/{thumbnail_filename}"
             logger.info(f"Uploading thumbnail to: {thumbnail_storage_path}")
             
@@ -253,6 +317,7 @@ class EffectsAI:
             await self.audio_service.clean_temp_files(audio_result["audio_path"])
 
             # Upload processed file
+            await self.update_status(project_id, 'UPLOADING')
             output_storage_path = f"user_files/{user_id}/{output_filename}"
             output_file_path = str(output_path)
 
@@ -272,6 +337,7 @@ class EffectsAI:
             logger.info(f"Cleaning up files")
 
             # Cleanup local files
+            await self.update_status(project_id, 'CLEANUP')
             cleanup_results = {
                 "input": await self.storage_service.delete_local_file(video_path),
                 "output": await self.storage_service.delete_local_file(output_path)
@@ -295,6 +361,7 @@ class EffectsAI:
             # Clean up thumbnail file
             await self.storage_service.delete_local_file(thumbnail_path)
 
+            await self.update_status(project_id, 'COMPLETED')
             return {
                 "status": "success",
                 "project": project_data,
@@ -311,7 +378,7 @@ class EffectsAI:
 
         except Exception as e:
             logger.error(f"Error occurred during processing: {str(e)}")
-            
+            await self.update_status(project_id, 'FAILED', str(e))
             await self.firebase_service.update_progress(
                 collection_name=settings.PROJECTS_COLLECTION,
                 doc_id=project_id,

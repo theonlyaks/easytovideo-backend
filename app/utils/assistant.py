@@ -7,19 +7,24 @@ logger = get_logger(__name__)
 
 async def process_single_segment(segment: dict, get_completion_fn, model: str, api_key: str, context: dict) -> dict:
     """Helper function to process a single segment with context"""
-    system_prompt = """Analyze this audio segment and return JSON with the following structure (all fields must be in English):
+    system_prompt = """Act as a Viral Video Neuroscientist specializing in short-form content. Analyze each video segment through 5 lenses (all fields must be in English):
+
+1. **Psychological Hook Analysis** 
+2. **Cross-Platform Trend Alignment**
+3. **Emotional Story Arc Mapping**
+4. **Sensory Impact Optimization**
+5. **Retention Flow Engineering**
+
+
+Generate COMPLETE assets for video editors with strict JSON format. (all fields must be in English):
 {
   "duration": "<SEGMENT_DURATION_IN_SECONDS>",
   "intent": "<PREDEFINED_INTENT>",
-  "sentiment": "<PREDEFINED_SENTIMENT>",
+  "sentiment": "<PREDEFINED_	>",
   "tone": ["<PREDEFINED_TONE>", ...],
   "pacing": "<PREDEFINED_PACING>",
   "hook_score": "<PREDEFINED_HOOK_SCORE>",
-  "entities": [
-    {"type": "<ENTITY_TYPE>", "keyword": "<SPECIFIC_KEYWORD_IN_ENGLISH>"},
-    ...
-  ],
-  "safe_keywords": ["<FALLBACK_KEYWORD_1_IN_ENGLISH>", "<FALLBACK_KEYWORD_2_IN_ENGLISH>", ...],
+  "search_keywords": ["keyword1", "keyword2","keyword3","keyword4"],
   "ai_image_prompt": "<PROMPT_FOR_AI_IMAGE_GENERATION_IN_ENGLISH>",
   "sound_effect": "<PREDEFINED_SOUND_EFFECT>",
   "transition": "<TRANSITION_NAME>"
@@ -27,14 +32,11 @@ async def process_single_segment(segment: dict, get_completion_fn, model: str, a
 
 Rules:
 1. **Duration**: Calculate as `end` - `start` from the segment input. Add to output.
-2. **Entities**: Extract specific keywords (e.g., "Boston" for locations). Use "none" if none exist.
-3. **Safe Keywords**:
-   - If duration >5 seconds, provide 2–3 keywords to avoid repetition.
-   - If duration ≤5 seconds, provide 1–2 keywords.
+3. **search_keywords**: Mix concrete & abstract terms for stock search. Provide 3–5 keywords to avoid repetition.
 4. **AI Image Prompt**: Generate a vivid, context-aware description for AI tools like DALL·E. Must comply with DALL-E content policy.
 5. Use neighboring segments (previous 2 and next 2) for context.
 6. **Sound Effects**: Choose the most appropriate sound effect based on the segment content and context
-7. **Transition**: Select the most appropriate transition based on scene content, mood, and pacing
+7. **Transition**: Select the most appropriate transition based on scene content, mood, and pacing. Create visual rhythm
 8. **Language:** All output fields must be in English regardless of input language
 
 
@@ -45,9 +47,9 @@ Predefined Values:
 - Tone: ["urgent", "humorous", "technical", "emotional", "casual", "authoritative"]
 - Pacing: ["slow", "moderate", "fast"]
 - Hook Score: ["low", "medium", "high"]
-- Entity Types: ["brands", "people", "locations", "products", "none"]
 - Sound Effects: ["bubble_pop", "flash_whoosh_swoosh", "mouse_click", "shine_ding"]
 - Transitions: ["page_turn", "pixel_dissolve", "light_leak", "ripple", "wipe", "zoom", "glitch", "split_reveal", "dolly_zoom", "curtain"]
+
 Example Segment:
 Text: "The Great Molasses Flood occurred in Boston on January 15th, 1919."
 Context:
@@ -61,11 +63,7 @@ Output:
   "tone": ["urgent"],
   "pacing": "moderate",
   "hook_score": "medium",
-  "entities": [
-    {"type": "locations", "keyword": "Boston"},
-    {"type": "products", "keyword": "molasses"}
-  ],
-  "safe_keywords": ["industrial disaster", "molasses flood", "Boston history"],
+  "search_keywords": ["industrial disaster", "molasses flood", "Boston history"],
 "ai_image_prompt": "A massive tank bursting, flooding a historic Boston street with molasses, people running in panic, early 20th-century setting, dramatic lighting",
   "sound_effect": "bubble_pop",
 "transition": "ripple"
