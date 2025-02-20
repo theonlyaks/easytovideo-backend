@@ -19,7 +19,7 @@ def predict(**inputs):
     cpu=4,
     gpu="A10G",
     memory=32,
-    timeout=500,
+    timeout=1200,
     volumes=[Volume(name="etv-backend", mount_path=VOLUME_PATH)],
     image=Image(
         python_version="python3.12",
@@ -31,11 +31,11 @@ def predict(**inputs):
             "python-dotenv==1.0.1",
             "fastapi==0.110.2",
             "uvicorn==0.29.0",
-            "python-multipart",
+            "python-multipart==0.0.20",
             "moviepy==1.0.3",
             "elevenlabs==1.50.3",
             "pydantic-settings==2.1.0",
-            "git+https://oauth2:<YOUR_GITLAB_TOKEN>@gitlab.com/easytovideo/etv-video-editor.git@v0.2.1",
+            "git+https://oauth2:<YOUR_GITLAB_TOKEN>@gitlab.com/easytovideo/etv-video-editor.git@v0.2.3",
             "pydantic==2.10.4",
             "protobuf==4.25.1",
             "opencv-python==4.9.0.80"

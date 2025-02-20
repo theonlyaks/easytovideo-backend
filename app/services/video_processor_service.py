@@ -6,7 +6,7 @@ import random  # Add this at the top with other imports
 
 from etv_video_editor.core.effects.square_frame_effect import SquareFrameEffect
 from etv_video_editor.core.effects.transitions import DollyMode
-from etv_video_editor.core.photo_gen import GeneratorManager, DalleGenerator
+from etv_video_editor.core.photo_gen import GeneratorManager, DalleGenerator, StableDiffusionGenerator
 from etv_video_editor.core.effects.split_screen_effect import SplitScreenEffect
 
 from app.utils.config import settings
@@ -62,10 +62,15 @@ class VideoProcessorService:
         self.footage_manager.add_provider("pexels", self.pexels_provider)
 
         OPENAI_API_KEY = "<YOUR_OPENAI_API_KEY>"
+        STABLE_DIFUSSION_API_KEY = "<YOUR_STABLE_DIFFUSION_API_KEY>"
 
         self.gen_manager = GeneratorManager()
         self.dalle_gen = DalleGenerator(api_key=OPENAI_API_KEY)
         self.gen_manager.add_generator("dalle", self.dalle_gen)
+
+        self.sd_gen = StableDiffusionGenerator(api_key=STABLE_DIFUSSION_API_KEY, model='sd3.5-medium')
+        self.gen_manager.add_generator("stable_diffusion", self.sd_gen)
+
         # Ensure all directories exist
         for directory in [self.assets_dir, self.output_dir, self.download_dir, self.temp_dir]:
             directory.mkdir(exist_ok=True)
@@ -74,6 +79,7 @@ class VideoProcessorService:
         self.used_keywords = set()  # Add this line to track used keywords
         self.firebase_service = FirebaseService()  # Add this
         self.ai_globale_theme = None  # Add this line
+        self.processing_history = []  # Add this line to store processing history
 
     def _validate_file(self, file_path: Path, file_type: str = "file") -> bool:
         exists = file_path.exists()
@@ -105,11 +111,11 @@ class VideoProcessorService:
 
     async def _download_gen_photo(self, keyword: str, orientation: str = "portrait") -> str:
         # return 'C:\\Users\\dream\\PycharmProjects\\backend-python\\downloads\\qqw.png'
-        # return 'etv-backend/downloads/aa.png'
+        return 'etv-backend/downloads/aa.png'
 
         enhanced_prompt = keyword
-        if self.ai_globale_theme:
-            enhanced_prompt = f"{keyword}. {str(self.ai_globale_theme)}"
+        # if self.ai_globale_theme:
+        #     enhanced_prompt = f"{keyword}. {str(self.ai_globale_theme)}"
 
         print(f"enhanced_prompt {enhanced_prompt}")
 
@@ -119,10 +125,12 @@ class VideoProcessorService:
         size = "1024x1024" if orientation == "portrait" else "1024x1792"
         photo_path = await self.gen_manager.get_image(
             prompt=enhanced_prompt,
-            provider="dalle",
+            provider="stable_diffusion",
+            aspect_ratio="9:16",
             size="1024x1792",
             quality="standard",
-            download_dir=str(self.download_dir)
+            download_dir=str(self.download_dir),
+            is_url = False,
         )
         print(f"photo_path {photo_path}")
 
@@ -275,6 +283,28 @@ class VideoProcessorService:
             message=f"Processing segment {current_segment} of {total_segments}"
         )
 
+    async def _record_segment_processing(self, segment: dict, asset_path: str = None):
+        """Record the processing details of a segment"""
+        history_entry = {
+            'segment_start_time': segment['start'],
+            'segment_duration': segment['duration'],
+            'layout': segment.get('layout', 'full_screen'),
+            'asset_type': segment.get('asset_type', 'original_clip'),
+            'asset_path': asset_path,
+            'search_keywords': segment.get('search_keywords', []),
+            'sound_effect': segment.get('sound_effect'),
+            'transition': segment.get('transition'),
+            'segment': segment,
+            'processed_at': datetime.now().isoformat()
+        }
+        
+        # If it's an AI image, include the prompt
+        if segment.get('asset_type') == 'ai_image':
+            history_entry['ai_image_prompt'] = segment.get('ai_image_prompt')
+
+        self.processing_history.append(history_entry)
+        return history_entry
+
     async def process_video_effects(
         self,
         video_filename: str,
@@ -284,6 +314,9 @@ class VideoProcessorService:
     ) -> Dict[str, Any]:
         # Reset used keywords at the start of processing
         self.used_keywords.clear()
+        # Reset processing history at the start
+        self.processing_history = []
+        
         try:
             video_path = self.download_dir / video_filename
             if not video_path.exists():
@@ -374,6 +407,7 @@ class VideoProcessorService:
 
                     logger.info(f"Downloading asset:")
                     asset_path = await self._get_asset_for_segment(segment)
+                    await self._record_segment_processing(segment, asset_path)
                     print(f"downloaded asset: {asset_path}")
 
                     if not asset_path:
@@ -441,7 +475,7 @@ class VideoProcessorService:
                                                           is_video=is_video,
                                                           start_time=start_time,
                                                           duration=duration,
-                                                          pan_amplitude=3,
+                                                          pan_amplitude=1,
                                                           zoom_factor=0.9,
                                                           zoom_speed=0.02)
                                 logger.info(f"Outside Transition  FullScreenEffect is {transition}")
@@ -593,10 +627,23 @@ class VideoProcessorService:
                 except Exception as cleanup_error:
                     logger.error(f"Cleanup error: {str(cleanup_error)}")
 
+            # After all segments are processed, update Firebase with the history
+            if project_id:
+                await self.firebase_service.update_doc(
+                    collection_name=settings.PROJECTS_COLLECTION,
+                    doc_id=project_id,
+                    data={
+                        'processed_history': self.processing_history,
+                        'processing_completed_at': datetime.now().isoformat()
+                    },
+                    check_exists=False
+                )
+
             return {
                 "status": "success",
                 "data": {
-                    "output_path": str(output_path)
+                    "output_path": str(output_path),
+                    "processing_history": self.processing_history
                 },
                 "error": None
             }
@@ -605,5 +652,6 @@ class VideoProcessorService:
             logger.error(f"Video processor service error: {str(e)}", exc_info=True)
             return {
                 "status": "error",
-                "error": str(e)
+                "error": str(e),
+                "processing_history": self.processing_history  # Include history even on error
             }

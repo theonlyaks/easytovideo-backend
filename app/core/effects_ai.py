@@ -255,7 +255,7 @@ class EffectsAI:
                 progress=70,
                 message="Processing with AI assistant"
             )
-
+            # return None
             # Step 4: Process video with effects
             await self.update_status(project_id, 'EFFECTS_PROCESSING')
             video_result = await self.video_processor.process_video_effects(

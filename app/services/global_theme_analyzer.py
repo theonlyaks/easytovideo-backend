@@ -26,9 +26,6 @@ class GlobalThemeAnalyzer:
                 "color_palette": ["color1", "color2", "color3", "color4", "color5"],
                 "recurring_motifs": ["motif1", "motif2", "motif3"],
                 "main_characters": ["character1", "character2"],
-                "persistent_effects": "effects description",
-                "transition_logic": "transition rules",
-                "text_animation": "animation style"
             }}
         }}"""
 

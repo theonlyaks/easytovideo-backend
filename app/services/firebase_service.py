@@ -54,13 +54,25 @@ class FirebaseService:
             )
 
     @staticmethod
-    async def update_doc(collection_name: str, doc_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
+    async def update_doc(
+        collection_name: str, 
+        doc_id: str, 
+        data: Dict[str, Any],
+        check_exists: bool = True
+    ) -> Dict[str, Any]:
         """
         Update an existing document
+        Args:
+            collection_name: Name of the collection
+            doc_id: Document ID
+            data: Data to update
+            check_exists: Whether to check if document exists before updating (default: True)
         """
         try:
             doc_ref = db.collection(collection_name).document(doc_id)
-            if not doc_ref.get().exists:
+            
+            # Only check existence if required
+            if check_exists and not doc_ref.get().exists:
                 raise HTTPException(
                     status_code=404,
                     detail=f"Document {doc_id} not found in collection {collection_name}"
