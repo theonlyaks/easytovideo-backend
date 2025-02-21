@@ -168,7 +168,7 @@ class EffectsAI:
                 progress=30,
                 message="Starting AI processing"
             )
-            # input_filename='qq.mp4'
+            # input_filename='qqq.mp4'
             # AI Processing Steps
             video_path = self.downloads_dir / input_filename
             output_path = self.output_dir / output_filename

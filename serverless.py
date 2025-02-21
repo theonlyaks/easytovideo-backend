@@ -35,7 +35,7 @@ def predict(**inputs):
             "moviepy==1.0.3",
             "elevenlabs==1.50.3",
             "pydantic-settings==2.1.0",
-            "git+https://oauth2:<YOUR_GITLAB_TOKEN>@gitlab.com/easytovideo/etv-video-editor.git@v0.2.3",
+            "git+https://oauth2:<YOUR_GITLAB_TOKEN>@gitlab.com/easytovideo/etv-video-editor.git@v0.2.4",
             "pydantic==2.10.4",
             "protobuf==4.25.1",
             "opencv-python==4.9.0.80"

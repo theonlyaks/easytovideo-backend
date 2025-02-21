@@ -110,8 +110,8 @@ class VideoProcessorService:
         return photo_path
 
     async def _download_gen_photo(self, keyword: str, orientation: str = "portrait") -> str:
-        # return 'C:\\Users\\dream\\PycharmProjects\\backend-python\\downloads\\qqw.png'
-        return 'etv-backend/downloads/aa.png'
+        # return 'C:\\Users\\dream\\PycharmProjects\\backend-python\\downloads\\aa.png'
+        # return 'etv-backend/downloads/aa.png'
 
         enhanced_prompt = keyword
         # if self.ai_globale_theme:
@@ -154,29 +154,35 @@ class VideoProcessorService:
     async def _get_asset_for_segment(self, segment):
         """Helper method to download assets based on segment data"""
         try:
-            # Get layout from segment's best recommendation
             layout = segment.get('layout', 'full_screen')
             asset_type = segment.get('asset_type', 'original_clip')
             search_keywords = segment.get('search_keywords', [])
 
             orientation = "square" if layout in ["split_screen"] else "portrait"
 
-            if asset_type in ["stock_video", "stock_photo"]:
+            # Get the highest confidence keyword if available
+            search_term = None
+            if search_keywords and isinstance(search_keywords[0], dict):
+                # Sort by confidence and get the highest confidence keyword
+                sorted_keywords = sorted(search_keywords, key=lambda x: x.get('confidence', 0), reverse=True)
+                search_term = sorted_keywords[0]['search'] if sorted_keywords else None
+            else:
+                search_term = search_keywords[0] if search_keywords else None
 
+            if asset_type in ["stock_video", "stock_photo"]:
                 if asset_type == "stock_video":
-                    path = await self._download_stock_video(search_keywords[0], orientation=orientation)
+                    path = await self._download_stock_video(search_term, orientation=orientation)
                 else:  # stock_photo
-                    path = await self._download_stock_photo(search_keywords[0], orientation=orientation)
+                    path = await self._download_stock_photo(search_term, orientation=orientation)
 
                 if path:
                     return path
 
             elif asset_type == "ai_image":
-                prompt = segment['ai_image_prompt']
+                prompt = segment.get('ai_image_prompt', search_term)
                 return await self._download_gen_photo(prompt)
 
             return None
-
 
         except Exception as e:
             logger.error(f"Asset download error: {str(e)}")
@@ -364,7 +370,7 @@ class VideoProcessorService:
                 layer_name="overlay_layer"
 
                 logger.info("Processing segments")
-                bg_music_path = self.assets_dir / f"bg_suspense.mp3"
+                bg_music_path = self.assets_dir / f"bg_main.mp3"
                 audio_manager.add_audio(
                     str(bg_music_path),
                     start_time=0,
@@ -381,7 +387,7 @@ class VideoProcessorService:
                     await self.update_segment_progress(project_id, idx + 1, total_segments)
                     
                     start_time = segment['start']
-                    duration = segment['duration']
+                    duration = segment['duration'] + 0.1  # Added 0.1 to duration
 
                     print(f"Processing segments {idx} {segment}")
 
@@ -475,9 +481,9 @@ class VideoProcessorService:
                                                           is_video=is_video,
                                                           start_time=start_time,
                                                           duration=duration,
-                                                          pan_amplitude=1,
-                                                          zoom_factor=0.9,
-                                                          zoom_speed=0.02)
+                                                          pan_amplitude=0,
+                                                          zoom_factor=1,
+                                                          zoom_speed=0)
                                 logger.info(f"Outside Transition  FullScreenEffect is {transition}")
 
                                 # Apply transition only at the start of the effect
@@ -546,8 +552,8 @@ class VideoProcessorService:
                                     gap_color=(0, 0, 0),
                                     padding=20,
                                     corner_radius=15,
-                                    pan_amplitude=5,
-                                    zoom_speed=0.0012,
+                                    pan_amplitude=0,
+                                    zoom_speed=0,
                                     zoom_factor=1.0,
                                     inverse=inverse_random  # Random True/False value
                                 )

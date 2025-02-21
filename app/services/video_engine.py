@@ -30,6 +30,12 @@ class ViralEngine:
             }
         }
 
+        self.sound_rules = {
+            'high': ['flash_whoosh_swoosh'],
+            'medium': ['bubble_pop'],
+            'low': ['mouse_click']
+        }
+
     def process_segment(self, raw_segment: Dict, previous_processed_segments: List[Dict] = None) -> List[Dict]:
         """Process segment with full historical context"""
         previous = previous_processed_segments or []
@@ -56,9 +62,9 @@ class ViralEngine:
             seg = self._calculate_transition(seg, full_context)
             print(f"qew12321e2q{seg}")
 
-            seg = self._optimize_keyword_sequence(seg, full_context)  # Add this line
+            # seg = self._optimize_keyword_sequence(seg, full_context)  # Add this line
 
-            # seg = self._optimize_virality(seg, full_context)
+            seg = self._optimize_virality(seg, full_context)
 
             # 4. Maintain cross-segment consistency
             # seg = self._maintain_theme(seg, full_context)
@@ -176,28 +182,16 @@ class ViralEngine:
     """ Viral Optimization """
 
     def _optimize_virality(self, segment: Dict, context: List[Dict]) -> Dict:
-        """Apply multiple viral boosters"""
-        # Trend injection
-
-
-
-        segment['search_keywords'] = list(set(segment['search_keywords'] + self.trend_cache['keywords'][:2]))
-
-        # Sound effect selection
-        sound_rules = {
-            'high': 'flash_whoosh_swoosh',
-            'medium': 'bubble_pop',
-            'low': 'mouse_click'
-        }
-        segment['sound_effect'] = sound_rules[segment['hook_score']]
-
-        # Retention hooks
-        if segment['duration'] > 3:
-            segment.setdefault('retention_hooks', []).append({
-                'type': 'text_reveal',
-                'timestamp': 2.8
-            })
-
+        possible_sound_effects = self.sound_rules[segment['hook_score']]
+        if context:
+            recent_segments = context[-2:] if len(context) >= 2 else context
+            recent_sound_effects = [s.get('sound_effect') for s in recent_segments]
+            if any(effect not in [None, ""] for effect in recent_sound_effects):
+                segment['sound_effect'] = None  # No sound effect
+            else:
+                segment['sound_effect'] = random.choice(possible_sound_effects)
+        else:
+            segment['sound_effect'] = random.choice(possible_sound_effects)
         return segment
 
     """ Helper Methods """
