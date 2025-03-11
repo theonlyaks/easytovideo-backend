@@ -8,7 +8,7 @@ async def transcribe_audio(
     model: Literal["whisper-1"] = "whisper-1",
     language: Optional[str] = None,
     prompt: Optional[str] = None,
-    timestamp_granularities: Optional[List[Literal["segment"]]] = None,
+    timestamp_granularities: Optional[List[Literal["segment","word"]]] = None,
     temperature: float = 0,
 ) -> Dict[str, Any]:
    
@@ -33,8 +33,8 @@ async def transcribe_audio(
             transcription_params["language"] = language
         if prompt:
             transcription_params["prompt"] = prompt
-        # if timestamp_granularities:
-        #     transcription_params["timestamp_granularities"] = timestamp_granularities
+        if timestamp_granularities:
+            transcription_params["timestamp_granularities"] = timestamp_granularities
 
         response = await client.audio.transcriptions.create(
             file=audio_file,

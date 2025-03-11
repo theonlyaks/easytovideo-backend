@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.v1.endpoints import health, test,effects, audio_ai
+from app.api.v1.endpoints import health, test, effects, audio_ai, whisper_transcribe, subtitle_ai
 
 api_router = APIRouter()
 
@@ -26,4 +26,17 @@ api_router.include_router(
     prefix="/audio_ai",
     tags=["audio_ai"]
 )
+
+api_router.include_router(
+    whisper_transcribe.router,
+    prefix="/whisper",
+    tags=["whisper"]
+)
+
+api_router.include_router(
+    subtitle_ai.router,
+    prefix="/subtitle",
+    tags=["subtitle"]
+)
+
 
