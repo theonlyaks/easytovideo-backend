@@ -33,11 +33,16 @@ class SubtitleAI:
 
     async def update_status(self, project_id: str, status_key: str, custom_message: str = None):
         """Helper method to update progress status"""
-        progress_data = PROGRESS_STEPS[status_key]
+        # Convert lowercase status keys to uppercase
+        status_key = status_key.upper()
+        
+        # Default to FAILED if status key not found
+        progress_data = PROGRESS_STEPS.get(status_key, PROGRESS_STEPS['FAILED'])
+        
         await self.firebase_service.update_progress(
             collection_name=settings.PROJECTS_COLLECTION,
             doc_id=project_id,
-            status="processing" if status_key != 'COMPLETED' and status_key != 'FAILED' else status_key.lower(),
+            status="processing" if status_key not in ['COMPLETED', 'FAILED'] else status_key.lower(),
             progress=progress_data['progress'],
             message=custom_message or progress_data['message']
         )
@@ -66,6 +71,7 @@ class SubtitleAI:
             y_position = subtitle_position.get("y_position", 672)
             selected_theme_id = project_details.get("selectedThemeId", "single-word")
             transcription = project_details.get("transcription", {})
+            theme_customization = project_details.get("themeCustomization", {})
 
             if not transcription:
                 raise HTTPException(status_code=400, detail="No transcription data found")
@@ -90,15 +96,20 @@ class SubtitleAI:
 
             video_path = self.downloads_dir / input_filename
             output_path = self.output_dir / output_filename
-
+            print(project_details.get("selectedThemeId", 'word_group_segment'),theme_customization.get("fontId", 'poppins-regular')
+                  ,frontend_height,y_position,theme_customization.get("fontSize", 40),theme_customization.get("color", "#FFFFFF"))
             result = await self.subtitle_service.process_subtitles(
                 video_path=video_path,
                 output_path=output_path,
                 transcript=transcription,
-                theme_id=selected_theme_id,
+                case_name=project_details.get("selectedThemeId", 'word_group_segment'),
+                font_code=theme_customization.get("fontId", 'poppins-regular'),
                 frontend_height=frontend_height,
                 y_position=y_position,
-                temp_dir=self.temp_dir
+                font_size=theme_customization.get("fontSize", 40),
+                color=theme_customization.get("color", "#FFFFFF"),
+                bg_color=theme_customization.get("color", "#FFFFFF"),
+                highlight_color=theme_customization.get("color", "#FFFFFF"),
             )
 
             # return

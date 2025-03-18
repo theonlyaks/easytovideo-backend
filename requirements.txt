@@ -7,7 +7,7 @@ python-dotenv==1.0.1
 fastapi==0.110.2
 uvicorn==0.29.0
 python-multipart
-moviepy==1.0.3
+moviepy==2.1.2
 elevenlabs==1.50.3
 git+https://oauth2:<YOUR_GITLAB_TOKEN>@gitlab.com/easytovideo/etv-video-editor.git@v0.1.8
 pydantic==2.10.4

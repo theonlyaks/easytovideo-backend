@@ -1,6 +1,6 @@
 from typing import Dict, Optional
 from pathlib import Path
-from moviepy.editor import VideoFileClip
+from moviepy import VideoFileClip
 from app.utils.config import settings
 from app.utils.logger import get_logger
 

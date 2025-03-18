@@ -7,8 +7,9 @@ from app.services.whisper_service import transcribe_audio
 from app.services.audio_service import AudioService
 from app.services.firebase_service import FirebaseService
 from app.services.storage_service import StorageService
-from app.services.video_processor_service import VideoProcessorService  # Add this import
-from app.utils.common import generate_unique_filename  # Add this import
+from app.services.video_processor_service import VideoProcessorService
+from app.services.translation_service import TranslationService  # Make sure this import exists
+from app.utils.common import generate_unique_filename
 from google.cloud import firestore as firestore_types
 
 logger = get_logger(__name__)
@@ -20,8 +21,9 @@ class WhisperTranscriber:
         self.audio_service = AudioService()
         self.firebase_service = FirebaseService()
         self.storage_service = StorageService()
-        self.video_processor = VideoProcessorService()  # Add this line
-        self.output_dir = Path(settings.OUTPUT_DIR)  # Add this line
+        self.video_processor = VideoProcessorService()
+        self.translation_service = TranslationService(api_key=self.api_key)  # Add this line
+        self.output_dir = Path(settings.OUTPUT_DIR)
 
     async def process(self, project_id: str) -> Dict[str, Any]:
         """Process video file for transcription"""
@@ -39,6 +41,10 @@ class WhisperTranscriber:
             project_details = project_data["data"]
             user_id = project_details["userId"]
             input_filename = project_details["fileName"]
+            
+            # Get language info from translation service
+            whisper_language, _, _, _, _ = self.translation_service.parse_language_info(project_details)
+            logger.info(f"Using whisper language: {whisper_language}")
 
             # Update status to processing
             await self.firebase_service.update_doc(
@@ -46,7 +52,7 @@ class WhisperTranscriber:
                 doc_id=project_id,
                 data={
                     'status': 'transcribing',
-                    'progress': 10,
+                    'transcriptionProgress': 10,
                     'updatedAt': firestore_types.SERVER_TIMESTAMP
                 }
             )
@@ -77,7 +83,7 @@ class WhisperTranscriber:
                 collection_name=settings.PROJECTS_COLLECTION,
                 doc_id=project_id,
                 data={
-                    'progress': 50,
+                    'transcriptionProgress': 50,
                     'updatedAt': firestore_types.SERVER_TIMESTAMP
                 }
             )
@@ -86,9 +92,28 @@ class WhisperTranscriber:
             transcription = await transcribe_audio(
                 file_path=audio_result["audio_path"],
                 api_key=self.api_key,
-                language=None,
+                language=whisper_language,  # Use the language from translation service
                 timestamp_granularities=["word","segment"]
             )
+
+            logger.info(f"Audio transcribed successfully, now processing translation if needed")
+            
+            # Process transcription with translation if needed
+            translation_result = await self.translation_service.process_transcription(
+                transcription=transcription,
+                project_details=project_details,
+                project_id=project_id,
+                firebase_service=self.firebase_service
+            )
+            
+            # Extract processed transcription and metadata
+            transcription = translation_result["transcription"]
+            source_lang = translation_result["sourceLanguage"]
+            target_lang = translation_result["targetLanguage"]
+            whisper_language = translation_result["whisperLanguage"]
+            subtitle_type = translation_result["subtitleType"]
+            is_native = translation_result["is_native"]
+            is_different_language = translation_result["is_different_language"]
 
             # Generate thumbnail from video (moved to after transcription)
             logger.info("Starting thumbnail generation from video")
@@ -118,7 +143,7 @@ class WhisperTranscriber:
             # Get permanent thumbnail URL
             thumbnail_url = await self.storage_service.get_permanent_url(thumbnail_storage_path)
 
-            # Update Firebase with transcription and thumbnail info
+            # Update Firebase with transcription, language info and thumbnail info
             await self.firebase_service.update_doc(
                 collection_name=settings.PROJECTS_COLLECTION,
                 doc_id=project_id,
@@ -128,6 +153,12 @@ class WhisperTranscriber:
                     'transcriptionProgress': 100,
                     'thumbnailFilename': thumbnail_filename,
                     'updatedAt': firestore_types.SERVER_TIMESTAMP,
+                    'sourceLanguage': source_lang,
+                    'targetLanguage': target_lang,
+                    'whisperLanguage': whisper_language,
+                    'subtitleType': subtitle_type,
+                    'isNative': is_native,
+                    'isDifferentLanguage': is_different_language,
                     "isActive": True,
                     'progress': 100,
                 }
@@ -145,6 +176,10 @@ class WhisperTranscriber:
                 "transcription": transcription,
                 'thumbnail_filename': thumbnail_filename,
                 'thumbnail_url': thumbnail_url,
+                'sourceLanguage': source_lang,
+                'targetLanguage': target_lang,
+                'is_native': is_native,
+                'is_different_language': is_different_language,
                 "isActive":True
             }
 

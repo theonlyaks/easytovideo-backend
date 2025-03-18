@@ -1,6 +1,10 @@
 from typing import Optional, Literal, Dict, Any, List
 from openai import AsyncOpenAI
 from pathlib import Path
+from app.utils.language_constants import get_whisper_language_name
+from app.utils.logger import get_logger
+
+logger = get_logger(__name__)
 
 async def transcribe_audio(
     file_path: str | Path,
@@ -30,9 +34,21 @@ async def transcribe_audio(
         }
 
         if language:
+            # Ensure we're using ISO-639-1 language code, not the full name
+            # OpenAI API requires ISO-639-1 format like "en", "fr", not "english", "french"
+            if len(language) > 2:
+                # If we got a full language name, just use the code directly
+                logger.info(f"Converting language name '{language}' to ISO code for API compatibility")
+                # No conversion needed, use language code directly as provided in subtitleProperties
+                # Don't use the mapping in this case
+                language = language.split('_')[0] if '_' in language else language[:2].lower()
+            
+            logger.info(f"Using language code for whisper API: '{language}'")
             transcription_params["language"] = language
+                
         if prompt:
             transcription_params["prompt"] = prompt
+            
         if timestamp_granularities:
             transcription_params["timestamp_granularities"] = timestamp_granularities
 
