@@ -5,20 +5,28 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="bab7628b-5696-4018-95d0-69fc903c57b6" name="Changes" comment="">
-      <change afterPath="$PROJECT_DIR$/app/services/translation_service.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/app/utils/font_constants.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/app/utils/language_constants.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/assets/noto-sans-devanagari.ttf" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/assets/poppins-bold-italic.ttf" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/assets/poppins-bold.ttf" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/assets/poppins-regular.ttf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/assets/anton.ttf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/assets/baloo-thambi.ttf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/assets/bebas-neue.ttf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/assets/dancing-script.ttf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/assets/gravitas-one.ttf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/assets/hind-guntur.ttf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/assets/kanit.ttf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/assets/noto-nastaliq-urdu.ttf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/assets/noto-sans-arabic.ttf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/assets/noto-sans-bengali.ttf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/assets/noto-sans-gurmukhi.ttf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/assets/noto-sans-jp.ttf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/assets/noto-sans-kr.ttf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/assets/noto-sans.ttf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/assets/oswald.ttf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/assets/playfair-display.ttf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/assets/rubik.ttf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/assets/ubuntu.ttf" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/core/subtitle_ai.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/core/subtitle_ai.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/app/core/whisper_transcribe.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/core/whisper_transcribe.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/services/audio_service.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/services/audio_service.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/services/firebase_service.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/services/firebase_service.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/app/services/subtitle_processor.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/services/subtitle_processor.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/services/whisper_service.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/services/whisper_service.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/requirements.txt" beforeDir="false" afterPath="$PROJECT_DIR$/requirements.txt" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/serverless.py" beforeDir="false" afterPath="$PROJECT_DIR$/serverless.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
@@ -50,15 +58,15 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "Python.video_processor_service.executor": "Run",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "git-widget-placeholder": "developer",
-    "last_opened_file_path": "C:/Users/dream/PycharmProjects/backend-python/assets",
-    "settings.editor.selected.configurable": "preferences.lookFeel"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;Python.video_processor_service.executor&quot;: &quot;Run&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;developer&quot;,
+    &quot;last_opened_file_path&quot;: &quot;C:/Users/dream/PycharmProjects/backend-python/assets&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;preferences.lookFeel&quot;
   }
-}]]></component>
+}</component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
       <recent name="C:\Users\dream\PycharmProjects\backend-python\assets" />

@@ -161,3 +161,23 @@ class FirebaseService:
                 'status': 'error',
                 'error': str(e)
             }
+
+    @staticmethod
+    async def get_docs_by_field(collection_name: str, field: str, value: Any) -> list:
+        """
+        Get all documents from a collection where field equals value
+        """
+        try:
+            docs = db.collection(collection_name).where(field, "==", value).stream()
+            result = []
+            for doc in docs:
+                result.append({
+                    'id': doc.id,
+                    'data': doc.to_dict()
+                })
+            return result
+        except Exception as e:
+            raise HTTPException(
+                status_code=500,
+                detail=f"Error querying collection: {str(e)}"
+            )

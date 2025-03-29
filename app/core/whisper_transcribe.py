@@ -24,6 +24,20 @@ class WhisperTranscriber:
         self.video_processor = VideoProcessorService()
         self.translation_service = TranslationService(api_key=self.api_key)  # Add this line
         self.output_dir = Path(settings.OUTPUT_DIR)
+    
+    async def count_user_projects(self, user_id: str) -> int:
+        """Count the total number of projects for a user"""
+        try:
+            # Use the new method to get user's projects
+            user_projects = await self.firebase_service.get_docs_by_field(
+                collection_name=settings.PROJECTS_COLLECTION,
+                field="userId",
+                value=user_id
+            )
+            return len(user_projects)
+        except Exception as e:
+            logger.error(f"Error counting user projects: {str(e)}")
+            return 0
 
     async def process(self, project_id: str) -> Dict[str, Any]:
         """Process video file for transcription"""
@@ -40,6 +54,22 @@ class WhisperTranscriber:
             # Extract project details
             project_details = project_data["data"]
             user_id = project_details["userId"]
+            
+            # Count user's projects and generate a new title
+            project_count = await self.count_user_projects(user_id)
+            new_title = f"My video ({project_count + 1})"
+            logger.info(f"Setting project title to: {new_title}")
+            
+            # Update the project with the new title
+            await self.firebase_service.update_doc(
+                collection_name=settings.PROJECTS_COLLECTION,
+                doc_id=project_id,
+                data={
+                    'title': new_title,
+                    'updatedAt': firestore_types.SERVER_TIMESTAMP
+                }
+            )
+            
             input_filename = project_details["fileName"]
             
             # Get language info from translation service
