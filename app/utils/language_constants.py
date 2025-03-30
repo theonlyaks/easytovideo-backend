@@ -6,7 +6,8 @@ VIDEO_LANGUAGES: Dict[str, Dict[str, Any]] = {
         "name": "English",
         "flag": "🇺🇸",
         "isNative": True,
-        "whisper_language": "english"
+        "whisper_language": "english",
+        "elevenlab_language_code": "eng"
     },
     "hi": {
         "code": "hi",
@@ -15,7 +16,8 @@ VIDEO_LANGUAGES: Dict[str, Dict[str, Any]] = {
         "hasTranslation": True,
         "additionalOptions": ["hinglish"],
         "isNative": True,
-        "whisper_language": "hindi"
+        "whisper_language": "hindi",
+        "elevenlab_language_code": "hin"
     },
     "ta": {
         "code": "ta",
@@ -23,7 +25,8 @@ VIDEO_LANGUAGES: Dict[str, Dict[str, Any]] = {
         "flag": "🇮🇳",
         "hasTranslation": True,
         "isNative": False,
-        "whisper_language": "tamil"
+        "whisper_language": "tamil",
+        "elevenlab_language_code": "tam"
     },
     "te": {
         "code": "te",
@@ -31,7 +34,8 @@ VIDEO_LANGUAGES: Dict[str, Dict[str, Any]] = {
         "flag": "🇮🇳",
         "hasTranslation": True,
         "isNative": False,
-        "whisper_language": "telugu"
+        "whisper_language": "telugu",
+        "elevenlab_language_code": "tel"
     },
     "ar": {
         "code": "ar",
@@ -39,7 +43,8 @@ VIDEO_LANGUAGES: Dict[str, Dict[str, Any]] = {
         "flag": "🇸🇦",
         "hasTranslation": True,
         "isNative": False,
-        "whisper_language": "arabic"
+        "whisper_language": "arabic",
+        "elevenlab_language_code": "ara"
     },
     "es": {
         "code": "es",
@@ -47,7 +52,8 @@ VIDEO_LANGUAGES: Dict[str, Dict[str, Any]] = {
         "flag": "🇪🇸",
         "hasTranslation": True,
         "isNative": False,
-        "whisper_language": "spanish"
+        "whisper_language": "spanish",
+        "elevenlab_language_code": "spa"
     },
     "fr": {
         "code": "fr",
@@ -55,7 +61,8 @@ VIDEO_LANGUAGES: Dict[str, Dict[str, Any]] = {
         "flag": "🇫🇷",
         "hasTranslation": True,
         "isNative": False,
-        "whisper_language": "french"
+        "whisper_language": "french",
+        "elevenlab_language_code": "fra"
     },
     "de": {
         "code": "de",
@@ -63,7 +70,8 @@ VIDEO_LANGUAGES: Dict[str, Dict[str, Any]] = {
         "flag": "🇩🇪",
         "hasTranslation": True,
         "isNative": False,
-        "whisper_language": "german"
+        "whisper_language": "german",
+        "elevenlab_language_code": "deu"
     },
     "zh": {
         "code": "zh",
@@ -71,7 +79,8 @@ VIDEO_LANGUAGES: Dict[str, Dict[str, Any]] = {
         "flag": "🇨🇳",
         "hasTranslation": True,
         "isNative": False,
-        "whisper_language": "chinese"
+        "whisper_language": "chinese",
+        "elevenlab_language_code": "cmn"  # Mandarin Chinese
     },
     "ja": {
         "code": "ja",
@@ -79,7 +88,8 @@ VIDEO_LANGUAGES: Dict[str, Dict[str, Any]] = {
         "flag": "🇯🇵",
         "hasTranslation": True,
         "isNative": False,
-        "whisper_language": "japanese"
+        "whisper_language": "japanese",
+        "elevenlab_language_code": "jpn"
     },
     "ko": {
         "code": "ko",
@@ -87,7 +97,8 @@ VIDEO_LANGUAGES: Dict[str, Dict[str, Any]] = {
         "flag": "🇰🇷",
         "hasTranslation": True,
         "isNative": False,
-        "whisper_language": "korean"
+        "whisper_language": "korean",
+        "elevenlab_language_code": "kor"
     },
     "ru": {
         "code": "ru",
@@ -95,7 +106,8 @@ VIDEO_LANGUAGES: Dict[str, Dict[str, Any]] = {
         "flag": "🇷🇺",
         "hasTranslation": True,
         "isNative": False,
-        "whisper_language": "russian"
+        "whisper_language": "russian",
+        "elevenlab_language_code": "rus"
     },
     "bn": {
         "code": "bn",
@@ -103,7 +115,8 @@ VIDEO_LANGUAGES: Dict[str, Dict[str, Any]] = {
         "flag": "🇧🇩",
         "hasTranslation": True,
         "isNative": False,
-        "whisper_language": "bengali"
+        "whisper_language": "bengali",
+        "elevenlab_language_code": "ben"
     },
     "pt": {
         "code": "pt",
@@ -111,7 +124,8 @@ VIDEO_LANGUAGES: Dict[str, Dict[str, Any]] = {
         "flag": "🇵🇹",
         "hasTranslation": True,
         "isNative": False,
-        "whisper_language": "portuguese"
+        "whisper_language": "portuguese",
+        "elevenlab_language_code": "por"
     },
     "id": {
         "code": "id",
@@ -119,7 +133,8 @@ VIDEO_LANGUAGES: Dict[str, Dict[str, Any]] = {
         "flag": "🇮🇩",
         "hasTranslation": True,
         "isNative": False,
-        "whisper_language": "indonesian"
+        "whisper_language": "indonesian",
+        "elevenlab_language_code": "ind"
     },
     "ms": {
         "code": "ms",
@@ -127,7 +142,8 @@ VIDEO_LANGUAGES: Dict[str, Dict[str, Any]] = {
         "flag": "🇲🇾",
         "hasTranslation": True,
         "isNative": False,
-        "whisper_language": "malay"
+        "whisper_language": "malay",
+        "elevenlab_language_code": "msa"
     },
     "ur": {
         "code": "ur",
@@ -135,7 +151,8 @@ VIDEO_LANGUAGES: Dict[str, Dict[str, Any]] = {
         "flag": "🇮🇳", 
         "hasTranslation": True,
         "isNative": False,
-        "whisper_language": "urdu"
+        "whisper_language": "urdu",
+        "elevenlab_language_code": "urd"
     },
     "pa": {
         "code": "pa",
@@ -143,7 +160,8 @@ VIDEO_LANGUAGES: Dict[str, Dict[str, Any]] = {
         "flag": "🇮🇳",
         "hasTranslation": True,
         "isNative": False,
-        "whisper_language": "punjabi"
+        "whisper_language": "punjabi",
+        "elevenlab_language_code": "pan"
     }
 }
 
@@ -157,28 +175,31 @@ SPECIAL_SUBTITLE_TYPES = {
     # Add more special cases as needed
 }
 
-def parse_subtitle_type(subtitle_type: str) -> Tuple[str, str, bool]:
+def parse_subtitle_type(subtitle_type: str) -> Tuple[str, str, bool, Optional[str]]:
     """Parse the subtitle type string into source and target languages
     
     Args:
         subtitle_type: Format like 'hi_en' or 'en_native'
         
     Returns:
-        Tuple containing (source_language, target_language, is_native)
+        Tuple containing (source_language, target_language, is_native, elevenlab_language_code)
     """
     if not subtitle_type or "_" not in subtitle_type:
-        return "en", "en", True
+        return "en", "en", True, get_elevenlab_language_code("en")
         
     parts = subtitle_type.split("_")
     source_lang = parts[0]
     target_specifier = parts[1]
     
+    # Get ElevenLabs language code for the source language
+    elevenlab_code = get_elevenlab_language_code(source_lang)
+    
     # Check if it's a native subtitle (no translation)
     if target_specifier.lower() == "native":
-        return source_lang, source_lang, True
+        return source_lang, source_lang, True, elevenlab_code
         
-    # Return source, target, and native flag (False means translation needed)
-    return source_lang, target_specifier, False
+    # Return source, target, native flag, and ElevenLabs language code
+    return source_lang, target_specifier, False, elevenlab_code
 
 def is_special_subtitle_type(subtitle_type: str) -> bool:
     """Check if the subtitle type requires special handling"""
@@ -207,3 +228,9 @@ def get_language_name(language_code: str) -> Optional[str]:
 def is_language_supported(language_code: str) -> bool:
     """Check if a language code is supported"""
     return language_code in VIDEO_LANGUAGES
+
+def get_elevenlab_language_code(language_code: str) -> Optional[str]:
+    """Get the ElevenLabs language code for a given language code"""
+    if language_code in VIDEO_LANGUAGES:
+        return VIDEO_LANGUAGES[language_code].get("elevenlab_language_code")
+    return None

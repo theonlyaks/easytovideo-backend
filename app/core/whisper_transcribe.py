@@ -4,11 +4,12 @@ from fastapi import HTTPException
 from app.utils.config import settings
 from app.utils.logger import get_logger
 from app.services.whisper_service import transcribe_audio
+from app.services.elvenlab_scribe_service import transcribe_audio_with_scribe
 from app.services.audio_service import AudioService
 from app.services.firebase_service import FirebaseService
 from app.services.storage_service import StorageService
 from app.services.video_processor_service import VideoProcessorService
-from app.services.translation_service import TranslationService  # Make sure this import exists
+from app.services.translation_service import TranslationService
 from app.utils.common import generate_unique_filename
 from google.cloud import firestore as firestore_types
 
@@ -22,7 +23,7 @@ class WhisperTranscriber:
         self.firebase_service = FirebaseService()
         self.storage_service = StorageService()
         self.video_processor = VideoProcessorService()
-        self.translation_service = TranslationService(api_key=self.api_key)  # Add this line
+        self.translation_service = TranslationService(api_key=self.api_key)
         self.output_dir = Path(settings.OUTPUT_DIR)
     
     async def count_user_projects(self, user_id: str) -> int:
@@ -73,8 +74,11 @@ class WhisperTranscriber:
             input_filename = project_details["fileName"]
             
             # Get language info from translation service
-            whisper_language, _, _, _, _ = self.translation_service.parse_language_info(project_details)
-            logger.info(f"Using whisper language: {whisper_language}")
+            (whisper_language, _, _, needs_translation, _, elevenlab_language_code, 
+             source_lang_name, target_lang_name) = self.translation_service.parse_language_info(project_details)
+            
+            logger.info(f"Using whisper language: {whisper_language}, ElevenLabs language code: {elevenlab_language_code}")
+            logger.info(f"Source language: {source_lang_name}, Target language: {target_lang_name}, Needs translation: {needs_translation}")
 
             # Update status to processing
             await self.firebase_service.update_doc(
@@ -118,16 +122,26 @@ class WhisperTranscriber:
                 }
             )
 
-            # Transcribe audio
-            transcription = await transcribe_audio(
-                file_path=audio_result["audio_path"],
-                api_key=self.api_key,
-                language=whisper_language,  # Use the language from translation service
-                timestamp_granularities=["word","segment"]
-            )
+            # Choose transcription service based on translation needs
+            if needs_translation:
+                # Use Whisper if translation is needed
+                logger.info("Using Whisper for transcription as translation is needed")
+                transcription = await transcribe_audio(
+                    file_path=audio_result["audio_path"],
+                    api_key=self.api_key,
+                    # language=whisper_language,
+                    timestamp_granularities=["word", "segment"]
+                )
+            else:
+                # Use ElevenLabs Scribe if no translation is needed
+                logger.info(f"Using ElevenLabs Scribe for transcription as no translation is needed with language code: {elevenlab_language_code}")
+                transcription = await transcribe_audio_with_scribe(
+                    file_path=audio_result["audio_path"],
+                    language_code=elevenlab_language_code,  # Use ElevenLabs language code instead
+                    filter_spaces=True  # Enable filtering spaces by default
+                )
 
             logger.info(f"Audio transcribed successfully, now processing translation if needed")
-            
             # Process transcription with translation if needed
             translation_result = await self.translation_service.process_transcription(
                 transcription=transcription,

@@ -27,25 +27,29 @@ class TranslationService:
         logger.info("Applying custom Hinglish processing")
         return transcription
         
-    def parse_language_info(self, project_details: Dict[str, Any]) -> Tuple[str, str, str, bool, str]:
+    def parse_language_info(self, project_details: Dict[str, Any]) -> Tuple[str, str, str, bool, str, Optional[str], str, str]:
         """Extract language information from project details
         
         Args:
             project_details: Project details from Firebase
             
         Returns:
-            Tuple of (whisper_language, source_language, target_language, needs_translation, subtitle_type)
+            Tuple of (whisper_language, source_language, target_language, needs_translation, subtitle_type, 
+                     elevenlab_language_code, source_language_full_name, target_language_full_name)
         """
         # Default values
         whisper_language = "en"
         source_lang = "en"
         target_lang = "en"
         needs_translation = False
+        elevenlab_language_code = "eng"  # Default to English
         
         # Get subtitle properties if available
         subtitle_props = project_details.get("subtitleProperties", {})
         if not subtitle_props:
-            return whisper_language, source_lang, target_lang, needs_translation, ""
+            source_full_name = get_language_name(source_lang) or "English"
+            target_full_name = get_language_name(target_lang) or "English"
+            return whisper_language, source_lang, target_lang, needs_translation, "", elevenlab_language_code, source_full_name, target_full_name
             
         # Get video language (source language) - this should be the language code
         video_lang = subtitle_props.get("videoLang", "en")
@@ -53,7 +57,7 @@ class TranslationService:
         
         # Get subtitle type and parse it
         subtitle_type = subtitle_props.get("subtitleType", f"{video_lang}_native")
-        source_from_type, target_from_type, is_native = parse_subtitle_type(subtitle_type)
+        source_from_type, target_from_type, is_native, elevenlab_language_code = parse_subtitle_type(subtitle_type)
         
         # Use whisper language directly from props - but note this should be the ISO code
         # NOT the full language name (API requires ISO-639-1 format)
@@ -64,7 +68,7 @@ class TranslationService:
             logger.warning(f"Received full language name '{whisper_language}' instead of ISO code, using source language code instead")
             whisper_language = video_lang  # Fall back to the language code
         
-        logger.info(f"Using whisper_language='{whisper_language}', video_lang='{video_lang}', subtitle_type='{subtitle_type}'")
+        logger.info(f"Using whisper_language='{whisper_language}', video_lang='{video_lang}', subtitle_type='{subtitle_type}', elevenlab_code='{elevenlab_language_code}'")
             
         # If source from subtitle type doesn't match video language, use the one from subtitle type
         if source_from_type != video_lang:
@@ -74,10 +78,19 @@ class TranslationService:
         # Set target language based on parsed subtitle type
         target_lang = target_from_type if not is_native else source_lang
         
+        # Get the full language names for better AI understanding
+        source_language_full_name = get_language_name(source_lang) or source_lang
+        target_language_full_name = get_language_name(target_lang) or target_lang
+        
         # Determine if translation is needed
         needs_translation = not is_native and source_lang != target_lang
         
-        return whisper_language, source_lang, target_lang, needs_translation, subtitle_type
+        logger.info(f"Using whisper_language='{whisper_language}', video_lang='{video_lang}', subtitle_type='{subtitle_type}', "
+                   f"elevenlab_code='{elevenlab_language_code}', source_full_name='{source_language_full_name}', "
+                   f"target_full_name='{target_language_full_name}'")
+        
+        return (whisper_language, source_lang, target_lang, needs_translation, 
+                subtitle_type, elevenlab_language_code, source_language_full_name, target_language_full_name)
         
     # Direct call to OpenAI for translation without JSON format requirement
     async def _translate_text_direct(self, text: str, source_lang_name: str, target_lang_name: str) -> str:
@@ -101,7 +114,8 @@ class TranslationService:
             logger.error(f"Error in direct translation: {str(e)}")
             return text  # Return original text if translation fails
         
-    async def translate_segment(self, segment: Dict[str, Any], source_lang: str, target_lang: str) -> Dict[str, Any]:
+    async def translate_segment(self, segment: Dict[str, Any], source_lang: str, target_lang: str, 
+                               source_lang_name: str, target_lang_name: str) -> Dict[str, Any]:
         """Translate a single segment from source to target language."""
         # Skip translation if languages are the same
         if source_lang == target_lang:
@@ -112,15 +126,11 @@ class TranslationService:
             if not text:
                 return segment
             
-            # Get human-readable language names
-            source_lang_name = get_language_name(source_lang) or source_lang
-            target_lang_name = get_language_name(target_lang) or target_lang
-            
             # Use direct translation approach without JSON format
             try:
                 translated_text = await self._translate_text_direct(
                     text=text,
-                    source_lang_name=source_lang_name, 
+                    source_lang_name=source_lang_name,
                     target_lang_name=target_lang_name
                 )
                 
@@ -131,8 +141,8 @@ class TranslationService:
             
             return segment
     
-    async def translate_transcription(self, transcription: Dict[str, Any], 
-                                     source_lang: str, target_lang: str) -> Dict[str, Any]:
+    async def translate_transcription(self, transcription: Dict[str, Any], source_lang: str, 
+                                    target_lang: str, source_lang_name: str, target_lang_name: str) -> Dict[str, Any]:
         """Translate all segments in the transcription."""
         # Skip translation if languages are the same
         if not source_lang or not target_lang or source_lang == target_lang:
@@ -144,11 +154,11 @@ class TranslationService:
             return transcription
             
         segments = transcription["segments"]
-        logger.info(f"Translating {len(segments)} segments from {source_lang} to {target_lang}")
+        logger.info(f"Translating {len(segments)} segments from {source_lang_name} ({source_lang}) to {target_lang_name} ({target_lang})")
         
         # Process segments in parallel batches
         tasks = [
-            self.translate_segment(segment, source_lang, target_lang)
+            self.translate_segment(segment, source_lang, target_lang, source_lang_name, target_lang_name)
             for segment in segments
         ]
         
@@ -179,7 +189,8 @@ class TranslationService:
             Processed transcription
         """
         # Parse language information
-        whisper_language, source_lang, target_lang, needs_translation, subtitle_type = (
+        (whisper_language, source_lang, target_lang, needs_translation, subtitle_type, 
+         elevenlab_language_code, source_lang_name, target_lang_name) = (
             self.parse_language_info(project_details)
         )
         
@@ -193,10 +204,9 @@ class TranslationService:
         has_special_handling = is_special_subtitle_type(subtitle_type)
         
         logger.info(f"Processing transcription with whisper_language={whisper_language}, "
-                   f"source={source_lang}, target={target_lang}, "
+                   f"source={source_lang} ({source_lang_name}), target={target_lang} ({target_lang_name}), "
                    f"needs_translation={needs_translation}, is_native={is_native}, "
                    f"is_different_language={is_different_language}, special_handling={has_special_handling}")
-        
         # Process transcription based on language settings
         processed_transcription = transcription
         
@@ -214,7 +224,7 @@ class TranslationService:
         
         # Translate transcription if needed
         if needs_translation:
-            logger.info(f"Translating transcription from {source_lang} to {target_lang}")
+            logger.info(f"Translating transcription from {source_lang_name} to {target_lang_name}")
             
             # Update progress if firebase service is provided
             if firebase_service:
@@ -231,7 +241,9 @@ class TranslationService:
             processed_transcription = await self.translate_transcription(
                 transcription=processed_transcription,
                 source_lang=source_lang,
-                target_lang=target_lang
+                target_lang=target_lang,
+                source_lang_name=source_lang_name,
+                target_lang_name=target_lang_name
             )
             
             # Update progress after translation

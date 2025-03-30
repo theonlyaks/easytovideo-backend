@@ -15,7 +15,7 @@ logger = get_logger(__name__)
 PROGRESS_STEPS = {
     'STARTED': {'progress': 0, 'message': 'Starting subtitle process'},
     'DOWNLOADING': {'progress': 20, 'message': 'Downloading video file'},
-    'PROCESSING': {'progress': 40, 'message': 'Processing subtitles'},
+    'PROCESSING': {'progress': 40, 'message': 'Adding subtitle'},
     'UPLOADING': {'progress': 80, 'message': 'Uploading processed video'},
     'CLEANUP': {'progress': 90, 'message': 'Cleaning up'},
     'COMPLETED': {'progress': 100, 'message': 'Subtitle processing completed'},
