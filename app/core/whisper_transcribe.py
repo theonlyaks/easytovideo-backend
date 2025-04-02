@@ -58,7 +58,7 @@ class WhisperTranscriber:
             
             # Count user's projects and generate a new title
             project_count = await self.count_user_projects(user_id)
-            new_title = f"My video ({project_count + 1})"
+            new_title = f"My video ({project_count})"
             logger.info(f"Setting project title to: {new_title}")
             
             # Update the project with the new title

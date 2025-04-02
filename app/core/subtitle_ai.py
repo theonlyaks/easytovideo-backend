@@ -72,20 +72,20 @@ class SubtitleAI:
             
             # Check credits before processing
             has_credits = await self.credit_service.check_credits(user_id)
-            if not has_credits:
-                await self.firebase_service.update_progress(
-                    collection_name=settings.PROJECTS_COLLECTION,
-                    doc_id=project_id,
-                    status="failed",
-                    progress=0,
-                    message="Not enough credits to process video"
-                )
-                logger.info(f"User ran out of credit")
-
-                return {
-                    "status": "error",
-                    "detail": "Not enough credits to process video"
-                }
+            # if not has_credits:
+            #     await self.firebase_service.update_progress(
+            #         collection_name=settings.PROJECTS_COLLECTION,
+            #         doc_id=project_id,
+            #         status="failed",
+            #         progress=0,
+            #         message="Not enough credits to process video"
+            #     )
+            #     logger.info(f"User ran out of credit")
+            #
+            #     return {
+            #         "status": "error",
+            #         "detail": "Not enough credits to process video"
+            #     }
                 
             input_filename = project_details["fileName"]
             subtitle_position = project_details.get("subTitlePosition", {})
