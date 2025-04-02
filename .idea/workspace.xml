@@ -5,31 +5,10 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="bab7628b-5696-4018-95d0-69fc903c57b6" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/.env" beforeDir="false" afterPath="$PROJECT_DIR$/.env" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/app/core/subtitle_ai.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/core/subtitle_ai.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/core/whisper_transcribe.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/core/whisper_transcribe.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/services/translation_service.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/services/translation_service.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/utils/language_constants.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/utils/language_constants.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/assets/baloo-thambi.ttf" beforeDir="false" afterPath="$PROJECT_DIR$/assets/baloo-thambi.ttf" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/assets/dancing-script.ttf" beforeDir="false" afterPath="$PROJECT_DIR$/assets/dancing-script.ttf" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/assets/hind-guntur.ttf" beforeDir="false" afterPath="$PROJECT_DIR$/assets/hind-guntur.ttf" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/assets/kanit.ttf" beforeDir="false" afterPath="$PROJECT_DIR$/assets/kanit.ttf" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/assets/noto-nastaliq-urdu.ttf" beforeDir="false" afterPath="$PROJECT_DIR$/assets/noto-nastaliq-urdu.ttf" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/assets/noto-sans-arabic.ttf" beforeDir="false" afterPath="$PROJECT_DIR$/assets/noto-sans-arabic.ttf" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/assets/noto-sans-bengali.ttf" beforeDir="false" afterPath="$PROJECT_DIR$/assets/noto-sans-bengali.ttf" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/assets/noto-sans-devanagari.ttf" beforeDir="false" afterPath="$PROJECT_DIR$/assets/noto-sans-devanagari.ttf" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/assets/noto-sans-gurmukhi.ttf" beforeDir="false" afterPath="$PROJECT_DIR$/assets/noto-sans-gurmukhi.ttf" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/assets/noto-sans-jp.ttf" beforeDir="false" afterPath="$PROJECT_DIR$/assets/noto-sans-jp.ttf" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/assets/noto-sans-kr.ttf" beforeDir="false" afterPath="$PROJECT_DIR$/assets/noto-sans-kr.ttf" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/assets/oswald.ttf" beforeDir="false" afterPath="$PROJECT_DIR$/assets/oswald.ttf" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/assets/playfair-display.ttf" beforeDir="false" afterPath="$PROJECT_DIR$/assets/playfair-display.ttf" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/assets/poppins-bold-italic.ttf" beforeDir="false" afterPath="$PROJECT_DIR$/assets/poppins-bold-italic.ttf" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/assets/poppins-bold.ttf" beforeDir="false" afterPath="$PROJECT_DIR$/assets/poppins-bold.ttf" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/assets/poppins-regular.ttf" beforeDir="false" afterPath="$PROJECT_DIR$/assets/poppins-regular.ttf" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/assets/rubik.ttf" beforeDir="false" afterPath="$PROJECT_DIR$/assets/rubik.ttf" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/assets/ubuntu.ttf" beforeDir="false" afterPath="$PROJECT_DIR$/assets/ubuntu.ttf" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/requirements.txt" beforeDir="false" afterPath="$PROJECT_DIR$/requirements.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/services/firebase_service.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/services/firebase_service.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/services/subtitle_processor.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/services/subtitle_processor.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/serverless.py" beforeDir="false" afterPath="$PROJECT_DIR$/serverless.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />

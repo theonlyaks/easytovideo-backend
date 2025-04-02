@@ -1,4 +1,4 @@
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 from fastapi import HTTPException
 from app.db.firebase import db
 from firebase_admin import firestore
@@ -181,3 +181,64 @@ class FirebaseService:
                 status_code=500,
                 detail=f"Error querying collection: {str(e)}"
             )
+
+    @staticmethod
+    async def query_collection(
+        collection_name: str,
+        filters: List[Dict[str, Any]] = None,
+        order_by: List[Dict[str, Any]] = None,
+        limit: int = None
+    ) -> List[Dict[str, Any]]:
+        """
+        Query a collection with filters, order by, and limit
+        Args:
+            collection_name: Name of the collection
+            filters: List of filter dictionaries with 'field', 'op', and 'value'
+            order_by: List of order by dictionaries with 'field' and 'direction'
+            limit: Maximum number of documents to return
+        """
+        try:
+            query_ref = db.collection(collection_name)
+            
+            # Apply filters
+            if filters:
+                for filter_dict in filters:
+                    field = filter_dict.get('field')
+                    op = filter_dict.get('op')
+                    value = filter_dict.get('value')
+                    
+                    if field and op and value is not None:
+                        query_ref = query_ref.where(field, op, value)
+            
+            # Apply order by
+            if order_by:
+                for order_dict in order_by:
+                    field = order_dict.get('field')
+                    direction = order_dict.get('direction')
+                    
+                    if field:
+                        if direction and direction.lower() == 'desc':
+                            query_ref = query_ref.order_by(field, direction=firestore.Query.DESCENDING)
+                        else:
+                            query_ref = query_ref.order_by(field)
+            
+            # Apply limit
+            if limit:
+                query_ref = query_ref.limit(limit)
+            
+            # Execute query
+            docs = query_ref.stream()
+            result = []
+            
+            for doc in docs:
+                result.append({
+                    'id': doc.id,
+                    'data': doc.to_dict()
+                })
+                
+            return result
+            
+        except Exception as e:
+            # Log the error but don't raise an exception to prevent subscription check failures
+            # which would block basic functionality
+            return []

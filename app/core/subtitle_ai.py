@@ -8,6 +8,8 @@ from app.services.firebase_service import FirebaseService
 from app.services.storage_service import StorageService
 from app.utils.common import generate_unique_filename
 from google.cloud import firestore as firestore_types
+from app.services.credit_service import CreditService
+from app.services.subscription_service import SubscriptionService
 import tempfile
 
 logger = get_logger(__name__)
@@ -30,6 +32,8 @@ class SubtitleAI:
         self.firebase_service = FirebaseService()
         self.storage_service = StorageService()
         self.temp_dir = Path(settings.TEMP_DIR)
+        self.credit_service = CreditService()
+        self.subscription_service = SubscriptionService()
 
     async def update_status(self, project_id: str, status_key: str, custom_message: str = None):
         """Helper method to update progress status"""
@@ -65,6 +69,24 @@ class SubtitleAI:
             # Extract project details
             project_details = project_data["data"]
             user_id = project_details["userId"]
+            
+            # Check credits before processing
+            has_credits = await self.credit_service.check_credits(user_id)
+            if not has_credits:
+                await self.firebase_service.update_progress(
+                    collection_name=settings.PROJECTS_COLLECTION,
+                    doc_id=project_id,
+                    status="failed",
+                    progress=0,
+                    message="Not enough credits to process video"
+                )
+                logger.info(f"User ran out of credit")
+
+                return {
+                    "status": "error",
+                    "detail": "Not enough credits to process video"
+                }
+                
             input_filename = project_details["fileName"]
             subtitle_position = project_details.get("subTitlePosition", {})
             frontend_height = subtitle_position.get("frontend_video_height", 1036)
@@ -75,6 +97,10 @@ class SubtitleAI:
 
             if not transcription:
                 raise HTTPException(status_code=400, detail="No transcription data found")
+
+            # Check subscription status using the service
+            has_active_subscription = await self.subscription_service.check_subscription_status(user_id)
+            is_watermark = not has_active_subscription
 
             # Generate output filename
             output_filename = generate_unique_filename()
@@ -110,6 +136,7 @@ class SubtitleAI:
                 color=theme_customization.get("color", "#FFFFFF"),
                 bg_color=theme_customization.get("color", "#FFFFFF"),
                 highlight_color=theme_customization.get("color", "#FFFFFF"),
+                is_watermark=is_watermark  # Add watermark parameter
             )
 
             # return
@@ -163,4 +190,10 @@ class SubtitleAI:
         except Exception as e:
             logger.error(f"Error during subtitle processing: {str(e)}")
             await self.update_status(project_id, 'FAILED', str(e))
+            
+            # Restore credit on failure
+            if 'project_data' in locals() and project_data and 'data' in project_data and 'userId' in project_data["data"]:
+                await self.credit_service.restore_credit_on_failure(project_data["data"]["userId"])
+                logger.info(f"Credit restoration attempted for user {project_data['data']['userId']}")
+                
             raise HTTPException(status_code=500, detail=str(e))

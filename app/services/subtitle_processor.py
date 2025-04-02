@@ -37,6 +37,7 @@ class SubtitleService:
         bg_color: str = "#000000",
         highlight_color: str = "#FFFF00",
         custom_options: Optional[Dict[str, Any]] = None,
+        is_watermark: bool = False,
     ) -> Dict[str, Any]:
         """
         Process video with subtitles using MoviePySubtitleProcessor
@@ -75,6 +76,7 @@ class SubtitleService:
                 'corner_radius': 10,
                 'active_scale': 1.3,  # Scale active words to 130%
                 'inactive_opacity': 0.3,  # Control how faded inactive words appear
+                'is_watermark': is_watermark,  # Add watermark parameter
             }
             
             # Set group_size to 8 if case_name is word_group_segment
