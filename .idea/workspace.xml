@@ -6,8 +6,8 @@
   <component name="ChangeListManager">
     <list default="true" id="bab7628b-5696-4018-95d0-69fc903c57b6" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/core/subtitle_ai.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/core/subtitle_ai.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/core/whisper_transcribe.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/core/whisper_transcribe.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/services/subtitle_processor.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/services/subtitle_processor.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/serverless.py" beforeDir="false" afterPath="$PROJECT_DIR$/serverless.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />

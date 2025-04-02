@@ -45,7 +45,7 @@ class SubtitleService:
         try:
             # Get font path from font code
             font_path = self._get_font_path(font_code)
-            
+            watermark_font_path = self._get_font_path('poppins-regular')
             # Base theme options with defaults
             # theme_options = {
             #     'font_size': font_size,
@@ -96,6 +96,7 @@ class SubtitleService:
                 case_name=case_name,
                 video_path=str(video_path),
                 font_path=font_path,
+                watermark_font_path=watermark_font_path,
                 temp_dir=self.temp_dir,
                 transcription=transcript,
                 theme_options=theme_options,
