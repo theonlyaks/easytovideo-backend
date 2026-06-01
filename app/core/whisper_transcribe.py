@@ -92,16 +92,16 @@ class WhisperTranscriber:
             )
 
             # Download video file
-            storage_folder = f"user_files/{user_id}"
-            download_result = await self.storage_service.download_file(
-                storage_folder=storage_folder,
-                filename=input_filename
-            )
+            # storage_folder = f"user_files/{user_id}"
+            # download_result = await self.storage_service.download_file(
+            #     storage_folder=storage_folder,
+            #     filename=input_filename
+            # )
+            #
+            # if download_result["status"] == "error":
+            #     raise HTTPException(status_code=404, detail=download_result["error"])
 
-            if download_result["status"] == "error":
-                raise HTTPException(status_code=404, detail=download_result["error"])
-
-            # input_filename='q.mp4'
+            input_filename='qqqq.mp4'
             video_path = self.downloads_dir / input_filename
 
             # Extract audio
@@ -141,6 +141,8 @@ class WhisperTranscriber:
                     filter_spaces=True  # Enable filtering spaces by default
                 )
 
+            print(transcription)
+            exit()
             logger.info(f"Audio transcribed successfully, now processing translation if needed")
             # Process transcription with translation if needed
             translation_result = await self.translation_service.process_transcription(

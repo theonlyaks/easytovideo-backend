@@ -3,6 +3,8 @@ from pathlib import Path
 from moviepy import VideoFileClip
 from app.utils.config import settings
 from app.utils.logger import get_logger
+from pydub import AudioSegment
+from pydub.effects import normalize
 
 logger = get_logger(__name__)
 
@@ -14,6 +16,35 @@ class AudioService:
     def _ensure_output_dir(self):
         """Ensure output directory exists"""
         self.output_dir.mkdir(parents=True, exist_ok=True)
+
+    def process_audio_with_pydub(
+            self,
+            input_path: str | Path,
+            output_path: Optional[str | Path] = None,
+            gain_db: int = 6  # Default to +6 dB
+    ) -> str:
+        try:
+            input_path = Path(input_path)
+            audio = AudioSegment.from_file(input_path)
+
+            # Apply enhancements
+            audio = audio.set_channels(1)
+            audio = normalize(audio)
+            audio = audio.set_frame_rate(16000)
+            audio += gain_db  # Increase volume
+
+            if not output_path:
+                output_path = input_path.with_name(f"{input_path.stem}_processed.wav")
+            else:
+                output_path = Path(output_path)
+
+            audio.export(output_path, format="wav")
+            logger.info(f"Processed audio saved to: {output_path}")
+            return str(output_path)
+
+        except Exception as e:
+            logger.error(f"Failed to process audio with pydub: {e}")
+            raise e
 
     async def extract_audio(
         self,
@@ -53,7 +84,8 @@ class AudioService:
                 codec=audio_codec,
                 logger=None  # Disable moviepy's printing
             )
-            
+            # processed_path = self.process_audio_with_pydub(output_path)
+
             # Clean up
             audio.close()
             video.close()
