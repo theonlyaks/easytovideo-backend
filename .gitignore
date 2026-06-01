@@ -26,14 +26,25 @@ var/
 .installed.cfg
 *.egg
 
-# Virtual Environment
+# Virtual environments
+.venv/
 venv/
 ENV/
+
+# Environment & secrets
 .env
+.env.*
+!.env.example
+app/credentials/
+*serviceAccountKey*.json
+*.pem
 
 # IDE
 .idea/
 .vscode/
 *.swp
 *.swo
+
+# OS
 .DS_Store
+Thumbs.db
